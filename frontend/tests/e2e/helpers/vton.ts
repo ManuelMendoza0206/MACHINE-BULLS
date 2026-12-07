@@ -46,7 +46,7 @@ export async function openTryOn(page: Page): Promise<void> {
 
   await page.goto(`/try-on?outfit=${OUTFIT_ID}`);
   await page.getByRole('button', { name: /Acepto y quiero continuar/i }).click();
-  await page.getByLabel('Seleccionar fotos de prendas').setInputFiles({
+  await page.getByLabel('Seleccionar fotos tuyas para la prueba virtual').setInputFiles({
     name: 'foto-prueba.jpg',
     mimeType: 'image/jpeg',
     buffer: Buffer.from('playwright-test-image'),

@@ -52,7 +52,7 @@ test('compara dos resultados generados con la misma foto de esta sesión', async
 
   await openTryOn(page);
   await page.getByRole('button', { name: 'Generar prueba virtual' }).click();
-  await expect(page.getByRole('link', { name: /Guardar imagen/i })).toBeVisible({
+  await expect(page.getByRole('button', { name: /Guardar imagen/i })).toBeVisible({
     timeout: 15_000,
   });
 

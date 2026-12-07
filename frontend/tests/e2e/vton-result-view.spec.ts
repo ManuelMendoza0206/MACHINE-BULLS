@@ -33,10 +33,8 @@ test('el resultado completado muestra imagen y acciones para continuar', async (
   await expect(
     page.getByRole('img', { name: /Resultado de la prueba virtual con el outfit/i })
   ).toBeVisible({ timeout: 8_000 });
-  await expect(page.getByRole('link', { name: 'Guardar imagen' })).toHaveAttribute(
-    'href',
-    RESULT_URL
-  );
+  await expect(page.getByRole('button', { name: 'Guardar imagen' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Compartir look' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Probar con otra foto' })).toBeVisible();
 });
 
@@ -93,15 +91,17 @@ test('reutiliza el resultado de la misma foto y outfit sin crear otro job', asyn
   );
   await openTryOn(page);
   await page.getByRole('button', { name: 'Generar prueba virtual' }).click();
-  await expect(page.getByRole('link', { name: 'Guardar imagen' })).toBeVisible({ timeout: 8_000 });
+  await expect(page.getByRole('button', { name: 'Guardar imagen' })).toBeVisible({
+    timeout: 8_000,
+  });
   await page.getByRole('button', { name: 'Probar con otra foto' }).click();
-  await page.getByLabel('Seleccionar fotos de prendas').setInputFiles({
+  await page.getByLabel('Seleccionar fotos tuyas para la prueba virtual').setInputFiles({
     name: 'foto-prueba.jpg',
     mimeType: 'image/jpeg',
     buffer: Buffer.from('playwright-test-image'),
   });
   await page.getByRole('button', { name: 'Generar prueba virtual' }).click();
 
-  await expect(page.getByRole('link', { name: 'Guardar imagen' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Guardar imagen' })).toBeVisible();
   expect(createCalls).toBe(1);
 });
