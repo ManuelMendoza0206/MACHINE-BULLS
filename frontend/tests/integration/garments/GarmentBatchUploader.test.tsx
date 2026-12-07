@@ -95,4 +95,19 @@ describe('GarmentBatchUploader — concurrency ceiling', () => {
 
     expect(await screen.findByText('Confirmada')).toBeInTheDocument();
   });
+
+  it('replaces the dropzone in-place with the review stage and restores it on clear', async () => {
+    renderWithProviders(<GarmentBatchUploader />);
+    expect(screen.getByText(/arrastra tus prendas aquí/i)).toBeInTheDocument();
+
+    await drop(files(1));
+
+    await screen.findByText(/revisión de prenda/i);
+    expect(screen.queryByText(/arrastra tus prendas aquí/i)).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /agregar más/i })).toBeInTheDocument();
+
+    await screen.findByDisplayValue('shirt');
+    await userEvent.click(screen.getByRole('button', { name: /limpiar/i }));
+    expect(screen.getByText(/arrastra tus prendas aquí/i)).toBeInTheDocument();
+  });
 });

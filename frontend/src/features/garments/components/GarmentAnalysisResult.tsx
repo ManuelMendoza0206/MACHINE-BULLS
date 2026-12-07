@@ -27,6 +27,8 @@ const POSITION_LABELS: Record<string, string> = {
 
 export interface GarmentAnalysisResultProps {
   file: File;
+  /** Render layout: horizontal split card fits single-item stage seamlessly; vertical fits grids. */
+  layout?: 'vertical' | 'horizontal';
   /** Called with the (possibly edited) confirmed result. */
   onConfirmed: (garment: GarmentUploadResponse) => void;
   /**
@@ -52,6 +54,7 @@ type PreUploadPhase = 'checking-blur' | 'blur-warning' | 'started';
  */
 export function GarmentAnalysisResult({
   file,
+  layout = 'vertical',
   onConfirmed,
   onSettled,
 }: GarmentAnalysisResultProps): JSX.Element {
@@ -189,12 +192,14 @@ export function GarmentAnalysisResult({
   if (confirmed && data) {
     const finalCategory = category ?? data.category;
     return (
-      <GarmentCard
-        imageUrl={adjustedImageUrl ?? data.processed_image_url}
-        category={finalCategory}
-        dominantAesthetic={data.top_aesthetics?.[0]?.aesthetic ?? 'sin clasificar'}
-        footer={<Badge variant="success">Confirmada</Badge>}
-      />
+      <div className={layout === 'horizontal' ? 'mx-auto w-full max-w-sm' : undefined}>
+        <GarmentCard
+          imageUrl={adjustedImageUrl ?? data.processed_image_url}
+          category={finalCategory}
+          dominantAesthetic={data.top_aesthetics?.[0]?.aesthetic ?? 'sin clasificar'}
+          footer={<Badge variant="success">Confirmada</Badge>}
+        />
+      </div>
     );
   }
 
@@ -232,63 +237,79 @@ export function GarmentAnalysisResult({
   const displayCategory = category ?? data.category;
   const displayPosition = position ?? data.position ?? '';
   const currentImageUrl = adjustedImageUrl ?? data.processed_image_url;
-  return (
-    <Card>
-      <div className="relative aspect-square w-full overflow-hidden rounded-t-xl bg-garment-studio">
-        {imageFailed ? (
-          <div className="flex h-full w-full items-center justify-center p-4 text-center text-xs text-neutral-600">
-            Vista previa no disponible
-          </div>
-        ) : (
-          // eslint-disable-next-line @next/next/no-img-element -- processed_image_url puede venir de cualquier host
-          <img
-            src={currentImageUrl}
-            alt={`${displayCategory}, resultado del análisis`}
-            onError={() => setImageFailed(true)}
-            className="h-full w-full object-contain p-3"
-          />
-        )}
-        <button
-          type="button"
-          onClick={() => setIsEditorOpen(true)}
-          className="absolute top-2 right-2 flex items-center gap-1 rounded-full bg-background/85 px-2.5 py-1 text-[10px] font-semibold text-foreground backdrop-blur-xs border border-border/60 hover:bg-background transition shadow-2xs"
-          title="Ajustar recorte con brocha o borrador"
+  const isHorizontal = layout === 'horizontal';
+
+  const previewSection = (
+    <div
+      className={cn(
+        'relative overflow-hidden bg-garment-studio',
+        isHorizontal
+          ? 'aspect-square md:aspect-auto md:h-full min-h-[260px] w-full rounded-t-3xl md:rounded-l-3xl md:rounded-tr-none'
+          : 'aspect-square w-full rounded-t-xl'
+      )}
+    >
+      {imageFailed ? (
+        <div className="flex h-full w-full items-center justify-center p-4 text-center text-xs text-neutral-600">
+          Vista previa no disponible
+        </div>
+      ) : (
+        // eslint-disable-next-line @next/next/no-img-element -- processed_image_url puede venir de cualquier host
+        <img
+          src={currentImageUrl}
+          alt={`${displayCategory}, resultado del análisis`}
+          onError={() => setImageFailed(true)}
+          className="h-full w-full object-contain p-3 sm:p-4"
+        />
+      )}
+      <button
+        type="button"
+        onClick={() => setIsEditorOpen(true)}
+        className="absolute top-2.5 right-2.5 flex items-center gap-1 rounded-full bg-background/90 px-2.5 py-1 text-[10px] font-semibold text-foreground backdrop-blur-xs border border-border/60 hover:bg-background transition shadow-2xs"
+        title="Ajustar recorte con borrador o restaurar"
+      >
+        <Paintbrush className="h-3 w-3 text-accent" />
+        <span>Ajustar bordes</span>
+      </button>
+    </div>
+  );
+
+  const fieldsSection = (
+    <>
+      <CardContent className={cn('space-y-3 p-4', isHorizontal && 'md:p-5')}>
+        <div
+          className={cn('grid gap-3', isHorizontal ? 'grid-cols-1 sm:grid-cols-2' : 'grid-cols-1')}
         >
-          <Paintbrush className="h-3 w-3 text-accent" />
-          <span>Ajustar bordes</span>
-        </button>
-      </div>
-      <CardContent className="space-y-3 p-4">
-        <label className="block text-sm font-medium">
-          Categoría
-          <input
-            type="text"
-            value={displayCategory}
-            onChange={e => setCategory(e.target.value)}
-            className={cn(
-              'mt-1 block w-full rounded-md border border-input bg-background px-3 py-2 text-sm',
-              'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent'
-            )}
-          />
-        </label>
-        <label className="block text-sm font-medium">
-          Posición
-          <select
-            value={displayPosition}
-            onChange={e => setPosition(e.target.value)}
-            className={cn(
-              'mt-1 block w-full rounded-md border border-input bg-background px-3 py-2 text-sm',
-              'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent'
-            )}
-          >
-            <option value="">Sin especificar</option>
-            {GarmentPositionSchema.options.map(opt => (
-              <option key={opt} value={opt}>
-                {POSITION_LABELS[opt] ?? opt}
-              </option>
-            ))}
-          </select>
-        </label>
+          <label className="block text-sm font-medium">
+            Categoría
+            <input
+              type="text"
+              value={displayCategory}
+              onChange={e => setCategory(e.target.value)}
+              className={cn(
+                'mt-1 block w-full rounded-md border border-input bg-background px-3 py-2 text-sm',
+                'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent'
+              )}
+            />
+          </label>
+          <label className="block text-sm font-medium">
+            Posición
+            <select
+              value={displayPosition}
+              onChange={e => setPosition(e.target.value)}
+              className={cn(
+                'mt-1 block w-full rounded-md border border-input bg-background px-3 py-2 text-sm',
+                'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent'
+              )}
+            >
+              <option value="">Sin especificar</option>
+              {GarmentPositionSchema.options.map(opt => (
+                <option key={opt} value={opt}>
+                  {POSITION_LABELS[opt] ?? opt}
+                </option>
+              ))}
+            </select>
+          </label>
+        </div>
         {data.top_aesthetics && data.top_aesthetics.length > 0 ? (
           <div className="space-y-1.5">
             <p className="text-sm font-medium">Estéticas detectadas</p>
@@ -333,11 +354,27 @@ export function GarmentAnalysisResult({
           </p>
         )}
       </CardContent>
-      <CardFooter>
+      <CardFooter className={cn(isHorizontal && 'md:px-5 md:pb-5')}>
         <Button type="button" disabled={isSaving} onClick={() => void confirm()}>
           {isSaving ? 'Guardando...' : 'Confirmar'}
         </Button>
       </CardFooter>
+    </>
+  );
+
+  return (
+    <Card className={cn(isHorizontal && 'overflow-hidden')}>
+      {isHorizontal ? (
+        <div className="grid grid-cols-1 md:grid-cols-12 items-stretch">
+          <div className="md:col-span-5">{previewSection}</div>
+          <div className="md:col-span-7 flex flex-col justify-between">{fieldsSection}</div>
+        </div>
+      ) : (
+        <>
+          {previewSection}
+          {fieldsSection}
+        </>
+      )}
       <GarmentMaskEditorModal
         isOpen={isEditorOpen}
         imageUrl={currentImageUrl}
