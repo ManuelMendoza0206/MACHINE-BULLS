@@ -107,7 +107,7 @@ app.mount("/media", StaticFiles(directory=settings.media_dir), name="media")
 
 
 def _warmup_vision_models() -> None:
-    """Pre-carga en segundo plano rembg (u2net_cloth_seg) y CLIP al iniciar el server."""
+    """Pre-carga en segundo plano rembg (isnet-general-use) y CLIP al iniciar el server."""
     from services.garment_analysis.analyzer import get_classifier
     from services.garment_analysis.background_remover import get_cloth_segmentation_session
 

@@ -66,7 +66,7 @@ def upload_garment(
     """Analiza una prenda subida: CLIP (categoria + estetica) + colores."""
     contenido, imagen = read_validated_image(file, "archivo")
 
-    # Remocion de fondo textil (u2net_cloth_seg)
+    # Remocion de fondo de prendas sueltas (isnet-general-use + auto-recorte)
     imagen_procesada = remove_background(imagen)
     buf_proc = io.BytesIO()
     imagen_procesada.save(buf_proc, format="PNG")

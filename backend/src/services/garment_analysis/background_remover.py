@@ -1,8 +1,8 @@
 """Segmentacion y remocion de fondo para prendas de vestir con rembg.
 
-Utiliza rembg con la sesion 'u2net_cloth_seg' (especializada en segmentacion
-de prendas textiles) para eliminar el fondo de las imagenes de ropa subidas
-por los usuarios. Devuelve la imagen recortada en formato RGBA (con canal alfa).
+Utiliza rembg con la sesion 'isnet-general-use' (segmentacion general de objetos
+para prendas sueltas, abrigos, calzado y accesorios sin triplicar mascaras) y cae a
+'u2net_cloth_seg' con cc='attire' solo si se solicita explicitamente. Devuelve RGBA.
 
 Incluye cache thread-safe de la sesion del modelo y fallback seguro si rembg
 o la descarga del modelo fallan.
@@ -51,7 +51,7 @@ def is_rembg_available() -> bool:
     return _rembg_available
 
 
-def get_cloth_segmentation_session(model_name: str = "u2net_cloth_seg") -> Any:
+def get_cloth_segmentation_session(model_name: str = "isnet-general-use") -> Any:
     """Singleton perezoso de la sesion rembg para prendas de vestir."""
     global _rembg_session
     if _rembg_session is None and is_rembg_available():
@@ -104,14 +104,14 @@ def trim_transparent_padding(
 
 def remove_background(
     image: Image.Image,
-    model_name: str = "u2net_cloth_seg",
+    model_name: str = "isnet-general-use",
     fallback_to_original: bool = True,
 ) -> Image.Image:
     """Elimina el fondo de una prenda y devuelve una imagen RGBA con canal alfa.
 
     Args:
         image: Imagen de entrada (PIL Image en cualquier modo).
-        model_name: Modelo de rembg (por defecto 'u2net_cloth_seg').
+        model_name: Modelo de rembg (por defecto 'isnet-general-use').
         fallback_to_original: Si falla la remocion, devuelve la original en RGBA.
 
     Returns:
@@ -124,10 +124,11 @@ def remove_background(
         from rembg import remove
 
         session = get_cloth_segmentation_session(model_name)
+        extra_kwargs: dict[str, Any] = {"cc": "attire"} if model_name == "u2net_cloth_seg" else {}
         if session is not None:
-            result = remove(image, session=session)
+            result = remove(image, session=session, **extra_kwargs)
         else:
-            result = remove(image)
+            result = remove(image, **extra_kwargs)
 
         if isinstance(result, bytes):
             result = Image.open(io.BytesIO(result))
