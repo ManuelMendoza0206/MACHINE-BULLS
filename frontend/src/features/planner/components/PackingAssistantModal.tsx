@@ -116,9 +116,9 @@ export function PackingAssistantModal({
               <Briefcase className="h-5 w-5" />
             </div>
             <div>
-              <h3 className="text-base font-bold text-foreground">Asistente de Maleta de Viaje</h3>
+              <h3 className="text-base font-bold text-foreground">Maleta de viaje</h3>
               <p className="text-xs text-muted-foreground">
-                Optimiza el equipaje de tu viaje: máxima variedad con el mínimo de prendas.
+                Arma un equipaje corto combinando prendas que rindan para varios días.
               </p>
             </div>
           </div>
@@ -214,12 +214,12 @@ export function PackingAssistantModal({
               {loading ? (
                 <>
                   <Clock className="h-4 w-4 animate-spin" />
-                  <span>Calculando cápsula de viaje...</span>
+                  <span>Armando tu lista de viaje...</span>
                 </>
               ) : (
                 <>
                   <Sparkles className="h-4 w-4" />
-                  <span>Armar Maleta Minimalista</span>
+                  <span>Armar maleta minimalista</span>
                 </>
               )}
             </button>
@@ -250,7 +250,7 @@ export function PackingAssistantModal({
             <div>
               <h4 className="text-xs font-bold text-foreground mb-3 flex items-center gap-1.5">
                 <CheckCircle2 className="h-3.5 w-3.5 text-accent" />
-                Prendas esenciales a empacar en tu maleta:
+                Prendas para llevar en la maleta:
               </h4>
               <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-6 gap-3">
                 {result.packed_garments.map(g => (

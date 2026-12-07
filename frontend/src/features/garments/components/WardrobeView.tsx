@@ -82,23 +82,16 @@ export function WardrobeView(): JSX.Element {
                 <li className="flex items-start gap-2.5">
                   <CheckCircle2 className="h-4 w-4 text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5" />
                   <span>
-                    <strong className="text-foreground">Fondo liso:</strong> Coloca la prenda sobre
-                    una mesa o superficie con color uniforme para facilitar el recorte.
+                    Pon la prenda sobre una mesa o fondo liso para que el recorte salga limpio.
                   </span>
                 </li>
                 <li className="flex items-start gap-2.5">
                   <CheckCircle2 className="h-4 w-4 text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5" />
-                  <span>
-                    <strong className="text-foreground">Prenda estirada:</strong> Despliega mangas,
-                    cuello y dobladillos para capturar su silueta completa.
-                  </span>
+                  <span>Estira bien mangas y cuello para que se vea completa.</span>
                 </li>
                 <li className="flex items-start gap-2.5">
                   <CheckCircle2 className="h-4 w-4 text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5" />
-                  <span>
-                    <strong className="text-foreground">Buena luz:</strong> Luz natural diurna o
-                    lámpara frontal para captar el color real de tu ropa.
-                  </span>
+                  <span>Toma la foto con buena luz natural para captar el color real.</span>
                 </li>
               </ul>
             </BentoCard>
@@ -110,8 +103,7 @@ export function WardrobeView(): JSX.Element {
                   <h2 className="text-sm font-bold tracking-tight">¿No tienes fotos a mano?</h2>
                 </div>
                 <p className="text-xs text-muted-foreground leading-relaxed">
-                  Puedes explorar y adoptar prendas de nuestro catálogo cápsula básico para empezar
-                  a probar al instante.
+                  Agrega básicos del catálogo cápsula para empezar a armar combinaciones ahora.
                 </p>
               </div>
               <Button

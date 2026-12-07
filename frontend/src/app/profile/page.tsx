@@ -42,7 +42,7 @@ export default function ProfilePage(): JSX.Element {
     setPurgeMsg(null);
     try {
       const res = await purgePhotos();
-      setPurgeMsg(`Fotos eliminadas con éxito (${res.purged_count} archivos removidos).`);
+      setPurgeMsg(`Listo, borramos ${res.purged_count} archivos.`);
     } catch {
       setPurgeMsg('No se pudieron eliminar las fotos. Intenta de nuevo.');
     } finally {
@@ -102,8 +102,8 @@ export default function ProfilePage(): JSX.Element {
               </h1>
               <p className="text-sm sm:text-base text-muted-foreground leading-relaxed max-w-2xl text-pretty">
                 {activeTab === 'profile'
-                  ? 'Gestiona tus datos de acceso y revisa las prendas guardadas en tu armario.'
-                  : 'Ajusta tus preferencias de estilo y la apariencia visual de la aplicación.'}
+                  ? 'Revisa tu cuenta, tu foto base y el resumen de tu armario.'
+                  : 'Cambia tu estilo favorito, el tema visual y tus fotos guardadas.'}
               </p>
             </div>
 
@@ -178,8 +178,7 @@ export default function ProfilePage(): JSX.Element {
                   <h2 className="text-base font-bold tracking-tight">Estética favorita</h2>
                 </div>
                 <p className="text-xs text-muted-foreground leading-relaxed text-pretty">
-                  Define tu estilo de referencia para priorizar las sugerencias del recomendador de
-                  outfits.
+                  Elige tu estilo favorito para darle prioridad cuando te sugerimos conjuntos.
                 </p>
                 <div className="pt-1">
                   <DefaultAestheticSelector
@@ -203,8 +202,7 @@ export default function ProfilePage(): JSX.Element {
                   <h2 className="text-base font-bold tracking-tight">Apariencia visual</h2>
                 </div>
                 <p className="text-xs text-muted-foreground leading-relaxed text-pretty">
-                  Cambia entre tema claro, oscuro o sincronizado automáticamente con la preferencia
-                  de tu sistema operativo.
+                  Elige entre tema claro, oscuro o el mismo que uses en tu dispositivo.
                 </p>
                 <div className="pt-2 flex items-center justify-between p-3 rounded-2xl bg-muted/30 border border-border/40">
                   <span className="text-xs font-medium">Tema de la aplicación</span>
@@ -225,9 +223,8 @@ export default function ProfilePage(): JSX.Element {
                   <h2 className="text-base font-bold tracking-tight">Privacidad de tus fotos</h2>
                 </div>
                 <p className="text-xs text-muted-foreground leading-relaxed">
-                  Tus fotos para el probador virtual se eliminan automáticamente tras 24 horas.
-                  También puedes eliminarlas de inmediato en cualquier momento si deseas borrarlas
-                  ahora.
+                  Las fotos temporales que subes al probador se borran solas después de 24 horas. Si
+                  prefieres, puedes borrarlas ahora mismo.
                 </p>
                 {purgeMsg && (
                   <p className="text-xs font-medium text-emerald-600 pt-1">{purgeMsg}</p>

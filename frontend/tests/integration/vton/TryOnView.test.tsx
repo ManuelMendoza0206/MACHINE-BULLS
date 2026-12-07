@@ -702,7 +702,7 @@ describe('TryOnView — polling, desmontaje y regiones accesibles', () => {
 
     expect(
       await screen.findByText(
-        /etapa actual:\s*generando prueba virtual con ia/i,
+        /etapa actual:\s*generando tu prueba virtual/i,
         {},
         { timeout: 4_000 }
       )

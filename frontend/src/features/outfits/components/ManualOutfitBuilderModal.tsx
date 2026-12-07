@@ -133,7 +133,7 @@ export function ManualOutfitBuilderModal({
                 Arma tu propio outfit
               </h3>
               <p className="text-xs text-muted-foreground">
-                Elige prendas de tu armario y evalúa su armonía cromática y compatibilidad en vivo.
+                Elige prendas de tu armario y revisa al momento qué tan bien combinan.
               </p>
             </div>
           </div>
@@ -343,7 +343,7 @@ export function ManualOutfitBuilderModal({
                 onClick={() => onAskStylist(evaluatedOutfit)}
               >
                 <Wand2 className="h-3.5 w-3.5" />
-                <span>Profundizar con Estilista IA</span>
+                <span>Pedir opinión de estilo</span>
               </Button>
             </div>
           </div>

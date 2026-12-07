@@ -402,7 +402,7 @@ export function PlannerView(): React.JSX.Element {
               Agendar conjunto para el guardarropa
             </h3>
             <p className="text-xs text-muted-foreground mb-4">
-              Selecciona las prendas y la ocasión prevista para planificar tu atuendo.
+              Elige las prendas y el tipo de salida para dejar listo tu look.
             </p>
 
             <form onSubmit={handleCreatePlan} className="space-y-4">

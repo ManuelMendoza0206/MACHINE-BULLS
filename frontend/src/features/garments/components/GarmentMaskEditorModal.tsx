@@ -117,7 +117,7 @@ export function GarmentMaskEditorModal({
           <div>
             <h3 className="text-sm font-bold text-foreground">Ajustar bordes de recorte</h3>
             <p className="text-[11px] text-muted-foreground">
-              Usa el borrador para eliminar restos de fondo no deseados.
+              Usa el borrador para limpiar restos de fondo.
             </p>
           </div>
           <button
@@ -209,7 +209,7 @@ export function GarmentMaskEditorModal({
             className="inline-flex items-center gap-1.5 rounded-full bg-accent px-5 py-2 text-xs font-bold text-accent-foreground hover:bg-accent/90 transition shadow-xs"
           >
             <Check className="h-4 w-4" />
-            <span>Aplicar recorte ajustado</span>
+            <span>Guardar recorte</span>
           </button>
         </div>
       </div>

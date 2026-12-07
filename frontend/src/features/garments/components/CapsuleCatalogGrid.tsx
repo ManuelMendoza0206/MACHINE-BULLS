@@ -209,7 +209,7 @@ export function CapsuleCatalogGrid(): JSX.Element {
           </div>
           <div className="flex items-center gap-2 shrink-0">
             <Button asChild size="sm" className="bg-emerald-700 hover:bg-emerald-800 text-white">
-              <Link href="/outfits">Ver Outfits Recomendados ➔</Link>
+              <Link href="/outfits">Ver outfits sugeridos</Link>
             </Button>
             <Button
               type="button"

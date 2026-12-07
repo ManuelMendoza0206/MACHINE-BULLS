@@ -230,7 +230,7 @@ function OutfitCard({
           className="h-8 rounded-full px-3 text-xs text-accent hover:bg-accent/10 hover:text-accent gap-1.5 w-fit"
         >
           <Wand2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-          <span>Profundizar con Estilista IA</span>
+          <span>Pedir opinión de estilo</span>
         </Button>
 
         <div className="space-y-3 pt-2">
@@ -557,9 +557,7 @@ export function OutfitsView(): JSX.Element {
       });
       recommend.refetch();
       setRemixOutfitTarget(null);
-      setRemixSuccessMessage(
-        '¡Combinaciones alternativas generadas manteniendo tus prendas ancladas!'
-      );
+      setRemixSuccessMessage('Listo, armamos nuevas opciones manteniendo las prendas elegidas.');
       setTimeout(() => setRemixSuccessMessage(null), 4000);
     } catch (err: unknown) {
       console.error(err);
@@ -887,9 +885,8 @@ export function OutfitsView(): JSX.Element {
                   <h3 className="text-base font-bold tracking-tight">Expande tu armario</h3>
                 </div>
                 <p className="text-xs text-muted-foreground leading-relaxed text-pretty">
-                  Actualmente tienes 1 combinación recomendada con tus prendas disponibles. Puedes
-                  agregar más prendas al armario o adoptar piezas de la cápsula para descubrir
-                  nuevas combinaciones para tu estilo.
+                  Por ahora solo sale 1 conjunto con lo que tienes en tu armario. Sube más ropa o
+                  agrega básicos de la cápsula para armar más combinaciones.
                 </p>
                 <div className="space-y-2 pt-2 text-xs text-muted-foreground">
                   <div className="flex items-center gap-2">
@@ -961,8 +958,7 @@ export function OutfitsView(): JSX.Element {
               </button>
             </div>
             <p className="text-xs text-muted-foreground my-3">
-              Fija las prendas que te encantan de este conjunto. El recomendador buscará
-              alternativas compatibles para reemplazar las demás piezas.
+              Marca las prendas que quieras mantener y buscamos otras que combinen para el resto.
             </p>
 
             <div className="grid grid-cols-3 gap-2.5 my-4">

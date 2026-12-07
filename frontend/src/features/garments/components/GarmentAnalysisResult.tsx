@@ -56,7 +56,6 @@ export function GarmentAnalysisResult({
   onSettled,
 }: GarmentAnalysisResultProps): JSX.Element {
   const [preUploadPhase, setPreUploadPhase] = useState<PreUploadPhase>('checking-blur');
-  const [blurWarningScore, setBlurWarningScore] = useState<number | null>(null);
   const [confirmed, setConfirmed] = useState(false);
   const [category, setCategory] = useState<string | null>(null);
   const [position, setPosition] = useState<string | null>(null);
@@ -78,7 +77,6 @@ export function GarmentAnalysisResult({
       .then(result => {
         if (cancelled) return;
         if (result.isBlurry) {
-          setBlurWarningScore(result.varianceScore);
           setPreUploadPhase('blur-warning');
         } else {
           setPreUploadPhase('started');
@@ -174,9 +172,7 @@ export function GarmentAnalysisResult({
             alt="Vista previa de la prenda"
             className="h-40 w-full rounded-md object-cover"
           />
-          <Badge variant="warning">
-            Foto borrosa (score {blurWarningScore?.toFixed(0)}) — ¿tomar otra?
-          </Badge>
+          <Badge variant="warning">Foto borrosa, ¿quieres tomar otra?</Badge>
         </CardContent>
         <CardFooter className="gap-2">
           <Button type="button" onClick={uploadAnyway}>

@@ -69,28 +69,21 @@ export function PhotoConsentGate({
           </h2>
         </CardHeader>
         <CardContent className="p-0 space-y-2.5 text-xs sm:text-sm text-muted-foreground leading-relaxed">
-          <p>
-            Tu foto se procesa de forma temporal y segura únicamente para ajustar las prendas a tu
-            silueta en el probador virtual.
-          </p>
+          <p>Usamos tu foto solo de manera temporal para probar cómo te quedan las prendas.</p>
           <div className="rounded-2xl border border-border/80 bg-muted/40 p-3.5 space-y-1.5 text-xs">
-            <p className="font-semibold text-foreground">Seguridad y retención de tus imágenes:</p>
+            <p className="font-semibold text-foreground">Cómo cuidamos tus fotos:</p>
             <ul className="list-disc pl-4 space-y-1 text-muted-foreground">
               <li>
-                Tu foto se guarda de forma temporal y se elimina automáticamente tras{' '}
-                <strong>24 horas</strong>.
+                Las fotos temporales se borran solas después de <strong>24 horas</strong>.
               </li>
-              <li>
-                <strong>Cero reentrenamiento:</strong> Tus fotos nunca se utilizan para entrenar
-                modelos de inteligencia artificial.
-              </li>
-              <li>Puedes eliminar tus fotos de prueba en cualquier momento desde tu historial.</li>
+              <li>Nunca usamos tus fotos para entrenar modelos (cero reentrenamiento).</li>
+              <li>Puedes borrarlas antes cuando quieras desde tu historial o perfil.</li>
             </ul>
           </div>
         </CardContent>
         <CardFooter className="p-0 pt-2 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
           <p className="text-[11px] text-muted-foreground">
-            Al continuar, autorizas el procesamiento efímero de tu imagen.
+            Si continúas, aceptas este uso temporal de tu imagen.
           </p>
           <Button
             type="button"

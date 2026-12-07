@@ -43,9 +43,9 @@ export function DefaultAestheticSelector({
               aria-hidden="true"
             />
             <div>
-              <p className="text-xs font-semibold text-foreground">Sin preferencia (equilibrado)</p>
+              <p className="text-xs font-semibold text-foreground">Sin preferencia</p>
               <p className="text-[11px] text-muted-foreground leading-snug mt-0.5">
-                Deja que el recomendador combine libremente según clima y ocasión.
+                Variedad libre según el clima del día y la ocasión.
               </p>
             </div>
           </div>
