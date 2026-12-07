@@ -68,6 +68,12 @@ def resolve_catvton_url(configured_url: str | None = None) -> str:
     return url
 
 
+def _is_ngrok_url(url: str) -> bool:
+    """Detecta endpoints servidos a traves de ngrok para omitir su pantalla de aviso."""
+    parsed = urlparse(url)
+    return "ngrok" in parsed.netloc.lower()
+
+
 def is_catvton_server_reachable(url: str, timeout_s: float = 0.8) -> bool:
     """Verifica si el servidor CatVTON esta escuchando en el host/puerto especificado."""
     try:
@@ -75,12 +81,15 @@ def is_catvton_server_reachable(url: str, timeout_s: float = 0.8) -> bool:
         if not parsed.scheme or not parsed.netloc:
             return False
         base = f"{parsed.scheme}://{parsed.netloc}"
+        req_kwargs: dict[str, Any] = (
+            {"headers": {"ngrok-skip-browser-warning": "1"}} if _is_ngrok_url(base) else {}
+        )
         with httpx.Client(timeout=timeout_s) as client:
             try:
-                resp = client.get(f"{base}/health")
+                resp = client.get(f"{base}/health", **req_kwargs)
                 return resp.status_code < 500
             except (httpx.HTTPError, OSError):
-                resp = client.get(f"{base}/")
+                resp = client.get(f"{base}/", **req_kwargs)
                 return resp.status_code < 500
     except (httpx.HTTPError, OSError):
         return False
@@ -272,6 +281,8 @@ class HttpVtonProvider:
         if active_seed is not None:
             payload["seed"] = active_seed
         headers = {"Content-Type": "application/json"}
+        if _is_ngrok_url(self._endpoint):
+            headers["ngrok-skip-browser-warning"] = "1"
         if self._token:
             headers["Authorization"] = f"Bearer {self._token}"
 
@@ -298,7 +309,10 @@ class HttpVtonProvider:
                 import base64 as b64
 
                 return b64.b64decode(output_url.split(",", 1)[1])
-            img = client.get(output_url)
+            get_kwargs: dict[str, Any] = (
+                {"headers": {"ngrok-skip-browser-warning": "1"}} if _is_ngrok_url(output_url) else {}
+            )
+            img = client.get(output_url, **get_kwargs)
             img.raise_for_status()
             return img.content
 
