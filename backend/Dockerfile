@@ -43,6 +43,10 @@ RUN sh -c 'for i in 1 2 3 4; do if /app/.venv/bin/python -c "from transformers i
   CLIPProcessor.from_pretrained('"'"'patrickjohncyh/fashion-clip'"'"'); \
   CLIPModel.from_pretrained('"'"'patrickjohncyh/fashion-clip'"'"')"; then exit 0; fi; sleep 15; done; exit 1'
 
+# 3b) Bake del modelo rembg (~176MB) para recorte de prendas offline sin latencia ni timeouts en la primera subida.
+RUN sh -c 'for i in 1 2 3 4; do if /app/.venv/bin/python -c "from rembg import new_session; \
+  new_session('"'"'u2net_cloth_seg'"'"')"; then exit 0; fi; sleep 15; done; exit 1'
+
 # 4) Código de la app y adaptador entrenado. main:app vive en src/ (igual que el dev local).
 COPY src ./src
 COPY models ./models

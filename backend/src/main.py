@@ -37,7 +37,9 @@ from middleware.rate_limit import RateLimitMiddleware
 from services import storage
 
 logging.basicConfig(level=logging.INFO)
+_logger = logging.getLogger(__name__)
 _media_cleanup_task: asyncio.Task | None = None
+_warmup_task: asyncio.Task | None = None
 
 app = FastAPI(
     title="StyleMe MVP API",
@@ -94,13 +96,32 @@ settings.media_dir.mkdir(parents=True, exist_ok=True)
 app.mount("/media", StaticFiles(directory=settings.media_dir), name="media")
 
 
+def _warmup_vision_models() -> None:
+    """Pre-carga en segundo plano rembg (u2net_cloth_seg) y CLIP al iniciar el server."""
+    from services.garment_analysis.analyzer import get_classifier
+    from services.garment_analysis.background_remover import get_cloth_segmentation_session
+
+    try:
+        get_cloth_segmentation_session()
+    except Exception as exc:  # noqa: BLE001
+        _logger.warning("Pre-carga de rembg fallida (seguira lazy): %s", exc)
+
+    try:
+        get_classifier()
+    except Exception as exc:  # noqa: BLE001
+        _logger.warning("Pre-carga de CLIP fallida (seguira lazy): %s", exc)
+
+
 @app.on_event("startup")
 def _startup() -> None:
-    """Inicializa SQLite, valida migraciones Postgres y programa la purga de fotos."""
-    global _media_cleanup_task
+    """Inicializa SQLite, valida migraciones Postgres, purga fotos y pre-carga modelos."""
+    global _media_cleanup_task, _warmup_task
     init_db()
     storage.purge_expired_human_photos(max_age_hours=settings.human_photo_retention_hours)
-    _media_cleanup_task = asyncio.get_running_loop().create_task(_periodic_media_cleanup())
+    loop = asyncio.get_running_loop()
+    _media_cleanup_task = loop.create_task(_periodic_media_cleanup())
+    if not os.environ.get("PYTEST_CURRENT_TEST") and os.environ.get("PRELOAD_VISION_MODELS", "1") == "1":
+        _warmup_task = loop.create_task(asyncio.to_thread(_warmup_vision_models))
 
 
 async def _periodic_media_cleanup() -> None:
@@ -115,14 +136,16 @@ async def _periodic_media_cleanup() -> None:
 
 @app.on_event("shutdown")
 async def _shutdown() -> None:
-    global _media_cleanup_task
-    if _media_cleanup_task is not None:
-        _media_cleanup_task.cancel()
-        try:
-            await _media_cleanup_task
-        except asyncio.CancelledError:
-            pass
-        _media_cleanup_task = None
+    global _media_cleanup_task, _warmup_task
+    for task in (_media_cleanup_task, _warmup_task):
+        if task is not None:
+            task.cancel()
+            try:
+                await task
+            except asyncio.CancelledError:
+                pass
+    _media_cleanup_task = None
+    _warmup_task = None
 
 
 @app.get("/health")
