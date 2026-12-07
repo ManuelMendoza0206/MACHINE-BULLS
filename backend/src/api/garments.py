@@ -42,7 +42,10 @@ from domain.schemas import (
 from services import storage
 from services.auth import DEMO_USER_EMAIL, get_current_user, get_demo_user
 from services.garment_analysis.analyzer import analyze_garment
-from services.garment_analysis.background_remover import remove_background
+from services.garment_analysis.background_remover import (
+    remove_background,
+    trim_transparent_padding,
+)
 from services.garment_analysis.color_extraction import dominant_colors
 from services.image_upload import read_validated_image
 
@@ -191,9 +194,10 @@ def _decode_base64_png(raw_payload: str) -> tuple[bytes, Image.Image]:
         img.load()
     except UnidentifiedImageError as exc:
         raise HTTPException(status_code=400, detail="archivo editado no es una imagen valida") from exc
+    trimmed = trim_transparent_padding(img.convert("RGBA"))
     buf = io.BytesIO()
-    img.convert("RGBA").save(buf, format="PNG")
-    return buf.getvalue(), img
+    trimmed.save(buf, format="PNG")
+    return buf.getvalue(), trimmed
 
 
 @router.get("/{garment_id}/cutout")

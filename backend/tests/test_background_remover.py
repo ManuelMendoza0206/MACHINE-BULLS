@@ -78,3 +78,27 @@ def test_remove_background_tolerante_a_fallos(monkeypatch: Any) -> None:
 
     assert isinstance(res, Image.Image)
     assert res.mode == "RGBA"
+
+
+def test_remove_background_recorta_margenes_transparentes_de_captura(monkeypatch: Any) -> None:
+    """Recorta capturas altas o con exceso de fondo transparente para encuadrar la prenda."""
+    img_recortada = Image.new("RGBA", (500, 1400), (0, 0, 0, 0))
+    for x in range(30, 460):
+        for y in range(20, 470):
+            img_recortada.putpixel((x, y), (20, 20, 25, 255))
+
+    monkeypatch.setattr(background_remover, "is_rembg_available", lambda: True)
+    monkeypatch.setattr(
+        background_remover, "get_cloth_segmentation_session", lambda *args: MagicMock()
+    )
+
+    import rembg
+
+    monkeypatch.setattr(rembg, "remove", MagicMock(return_value=img_recortada))
+
+    img_in = Image.new("RGB", (500, 1400), (245, 245, 245))
+    res = remove_background(img_in)
+
+    assert res.width < 500
+    assert res.height < 600
+    assert abs(res.width - res.height) < 80

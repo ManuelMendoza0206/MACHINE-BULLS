@@ -72,6 +72,36 @@ def get_cloth_segmentation_session(model_name: str = "u2net_cloth_seg") -> Any:
     return _rembg_session if _rembg_session is not False else None
 
 
+def trim_transparent_padding(
+    image: Image.Image,
+    padding_ratio: float = 0.06,
+    alpha_threshold: int = 16,
+) -> Image.Image:
+    """Recorta margenes transparentes sobrantes manteniendo un aire simetrico alrededor de la prenda."""
+    rgba = image.convert("RGBA")
+    alpha = rgba.getchannel("A")
+    clean_alpha = alpha.point(lambda a: a if a > alpha_threshold else 0)
+    bbox = clean_alpha.getbbox() or alpha.getbbox()
+    if bbox is None:
+        return rgba
+
+    bw = bbox[2] - bbox[0]
+    bh = bbox[3] - bbox[1]
+    if bw < 8 or bh < 8:
+        return rgba
+
+    pad = max(8, int(max(bw, bh) * padding_ratio))
+    crop_box = (
+        max(0, bbox[0] - pad),
+        max(0, bbox[1] - pad),
+        min(rgba.width, bbox[2] + pad),
+        min(rgba.height, bbox[3] + pad),
+    )
+    if crop_box == (0, 0, rgba.width, rgba.height):
+        return rgba
+    return rgba.crop(crop_box)
+
+
 def remove_background(
     image: Image.Image,
     model_name: str = "u2net_cloth_seg",
@@ -102,7 +132,10 @@ def remove_background(
         if isinstance(result, bytes):
             result = Image.open(io.BytesIO(result))
 
-        return result.convert("RGBA")
+        rgba = result.convert("RGBA")
+        if max(rgba.width, rgba.height) >= 128:
+            return trim_transparent_padding(rgba)
+        return rgba
     except Exception as exc:
         logger.warning(
             "Error en remocion de fondo con rembg: %s. Aplicando fallback.", exc
