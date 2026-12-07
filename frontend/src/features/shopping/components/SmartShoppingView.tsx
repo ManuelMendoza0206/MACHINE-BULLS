@@ -165,12 +165,12 @@ export function SmartShoppingView(): JSX.Element {
                 <span className="text-xs text-muted-foreground uppercase tracking-wider block mb-2 font-medium">
                   Prenda que quieres comprar
                 </span>
-                <div className="aspect-square w-full rounded-2xl overflow-hidden bg-muted/40 border border-border/50 relative">
+                <div className="aspect-square w-full rounded-2xl overflow-hidden bg-garment-studio border border-border/50 relative">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img
                     src={evaluation.candidate_garment.processed_image_url}
                     alt={evaluation.candidate_garment.category}
-                    className="w-full h-full object-cover"
+                    className="w-full h-full object-contain p-2"
                   />
                 </div>
               </div>

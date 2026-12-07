@@ -191,7 +191,7 @@ function OutfitCard({
             return (
               <li
                 key={ref.garment_id}
-                className="group relative aspect-square overflow-hidden rounded-2xl bg-muted/60 border border-border/50 transition-all hover:border-accent/40"
+                className="group relative aspect-square overflow-hidden rounded-2xl bg-garment-studio border border-border/50 transition-all hover:border-accent/40"
               >
                 {garment ? (
                   // eslint-disable-next-line @next/next/no-img-element -- URL arbitraria del backend (schema .url(), sin host restringido)
@@ -199,7 +199,7 @@ function OutfitCard({
                     src={garment.processed_image_url}
                     alt={alt}
                     loading="lazy"
-                    className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
+                    className="h-full w-full object-contain p-1.5 transition-transform duration-300 group-hover:scale-105"
                   />
                 ) : (
                   <span className="flex h-full items-center justify-center p-1 text-center text-xs text-muted-foreground">

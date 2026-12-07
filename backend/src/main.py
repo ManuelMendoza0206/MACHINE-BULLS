@@ -91,7 +91,17 @@ app.include_router(shopping.router)
 app.include_router(vton.router)
 app.include_router(metrics_router)
 
-# Imagenes servidas desde el disco local (reemplazo barato de Cloudinary).
+# Imagenes publicas servidas desde disco local; `usuarios/` y `humanos/` van protegidos.
+@app.middleware("http")
+async def _block_direct_private_media(request: Request, call_next):  # type: ignore[no-untyped-def]
+    path = request.url.path.rstrip("/")
+    if path in {"/media/usuarios", "/media/humanos"} or path.startswith(
+        ("/media/usuarios/", "/media/humanos/")
+    ):
+        return JSONResponse(status_code=403, content={"detail": "Private media requires signed access"})
+    return await call_next(request)
+
+
 settings.media_dir.mkdir(parents=True, exist_ok=True)
 app.mount("/media", StaticFiles(directory=settings.media_dir), name="media")
 

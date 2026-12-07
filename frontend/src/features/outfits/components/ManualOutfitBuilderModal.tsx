@@ -197,12 +197,12 @@ export function ManualOutfitBuilderModal({
                         : 'border-border/60 hover:border-accent/50'
                   )}
                 >
-                  <div className="aspect-square w-full overflow-hidden rounded-xl bg-muted/30">
+                  <div className="aspect-square w-full overflow-hidden rounded-xl bg-garment-studio">
                     {/* eslint-disable-next-line @next/next/no-img-element -- garment URL */}
                     <img
                       src={g.processed_image_url}
                       alt={`${g.category} (${posLabel})`}
-                      className="h-full w-full object-cover"
+                      className="h-full w-full object-contain p-1.5"
                     />
                   </div>
                   <p className="mt-1 truncate text-[11px] font-semibold capitalize text-foreground">

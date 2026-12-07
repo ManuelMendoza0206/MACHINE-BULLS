@@ -72,7 +72,7 @@ def upload_garment(
     analisis = analyze_garment(imagen_procesada)
 
     rel_orig, _ = storage.save_image(contenido, "garments")
-    rel_proc, _ = storage.save_image(proc_bytes, "garments")
+    rel_proc, _ = storage.save_image(proc_bytes, "garments", ext="png")
 
     garment = Garment(
         id=new_uuid(),
@@ -227,7 +227,7 @@ def update_garment(
 
     if payload.processed_image_base64:
         png_bytes, pil_img = _decode_base64_png(payload.processed_image_base64)
-        rel_proc, _ = storage.save_image(png_bytes, "garments")
+        rel_proc, _ = storage.save_image(png_bytes, "garments", ext="png")
         garment.processed_image_path = rel_proc
         garment.dominant_colors = dominant_colors(pil_img)
 

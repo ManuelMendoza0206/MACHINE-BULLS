@@ -14,10 +14,12 @@ Soporta dos modos de operacion:
 
 from __future__ import annotations
 
+import hashlib
+import hmac
 import logging
 import time
 import uuid
-from datetime import UTC
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
@@ -32,8 +34,69 @@ FOLDER_MAP: dict[str, str] = {
     "user_photos": "usuarios",
     "vton": "probador",
 }
+_PRIVATE_PREFIXES = ("usuarios/", "humanos/")
+_DEV_MEDIA_SIGNING_SECRET = "styleme-private-media-dev-only-key-32bytes!!"
 
 _blob_service_client: Any = None
+
+
+def is_private_path(relative_path: str) -> bool:
+    """Devuelve True para rutas sensibles de usuario (`usuarios/`, `humanos/`)."""
+    normalized = relative_path.lstrip("/")
+    return normalized.startswith(_PRIVATE_PREFIXES)
+
+
+def _signing_key() -> bytes:
+    """Secreto HMAC para firmar URLs temporales de fotos privadas locales."""
+    if settings.vton_share_secret and len(settings.vton_share_secret) >= 32:
+        return settings.vton_share_secret.encode("utf-8")
+    if settings.supabase_jwt_secret and len(settings.supabase_jwt_secret) >= 32:
+        return settings.supabase_jwt_secret.encode("utf-8")
+    if settings.environment.lower() in {"production", "prod"}:
+        raise RuntimeError(
+            "VTON_SHARE_SECRET o SUPABASE_JWT_SECRET (>=32 caracteres) requerido en produccion."
+        )
+    return _DEV_MEDIA_SIGNING_SECRET.encode("utf-8")
+
+
+def _bucket_expiry(bucket_seconds: int = 3600) -> int:
+    """Expira en 1-2h pero estable dentro de la misma ventana horaria para evitar drift en respuestas."""
+    now = int(time.time())
+    return ((now // bucket_seconds) + 2) * bucket_seconds
+
+
+def sign_private_media_token(relative_path: str, *, bucket_seconds: int = 3600) -> str:
+    """Firma `{exp}.{hmac_sha256}` ligada al path relativo exacto."""
+    norm = relative_path.lstrip("/")
+    exp = _bucket_expiry(bucket_seconds)
+    msg = f"{norm}:{exp}".encode()
+    sig = hmac.new(_signing_key(), msg, hashlib.sha256).hexdigest()
+    return f"{exp}.{sig}"
+
+
+def verify_private_media_token(relative_path: str, token: str) -> bool:
+    """Verifica firma HMAC y vigencia temporal del token para media privada."""
+    if not token or "." not in token:
+        return False
+    exp_str, provided_sig = token.split(".", 1)
+    try:
+        exp = int(exp_str)
+    except ValueError:
+        return False
+    if exp < int(time.time()):
+        return False
+    norm = relative_path.lstrip("/")
+    expected_sig = hmac.new(_signing_key(), f"{norm}:{exp}".encode(), hashlib.sha256).hexdigest()
+    return hmac.compare_digest(provided_sig, expected_sig)
+
+
+def _parse_conn_kv(conn_str: str) -> dict[str, str]:
+    pairs: dict[str, str] = {}
+    for part in conn_str.split(";"):
+        if "=" in part:
+            k, v = part.split("=", 1)
+            pairs[k.strip()] = v.strip()
+    return pairs
 
 
 def get_blob_service_client() -> Any:
@@ -52,22 +115,37 @@ def get_blob_service_client() -> Any:
     return _blob_service_client
 
 
-def ensure_azure_container(container_name: str | None = None) -> Any:
-    """Asegura la existencia del contenedor en Azure con acceso publico a blobs."""
+def ensure_azure_container(container_name: str | None = None, *, public: bool | None = None) -> Any:
+    """Asegura la existencia del contenedor en Azure (publico para prendas/VTON, privado para usuarios)."""
     client = get_blob_service_client()
     if client is None:
         return None
     name = container_name or settings.azure_storage_container_name
+    is_public = (name != settings.azure_private_container_name) if public is None else public
     container_client = client.get_container_client(name)
     try:
         if not container_client.exists():
-            from azure.storage.blob import PublicAccess
+            if is_public:
+                from azure.storage.blob import PublicAccess
 
-            container_client.create_container(public_access=PublicAccess.Blob)
-            logger.info("Contenedor Azure creado con acceso publico a blobs: %s", name)
+                container_client.create_container(public_access=PublicAccess.Blob)
+                logger.info("Contenedor Azure creado con acceso publico a blobs: %s", name)
+            else:
+                container_client.create_container()
+                logger.info("Contenedor Azure privado creado (sin acceso anonimo): %s", name)
     except Exception as exc:  # noqa: BLE001
         logger.warning("Fallo al verificar/crear contenedor Azure (%s): %s", name, exc)
     return container_client
+
+
+def _resolve_azure_container(container_name: str, *, public: bool) -> Any:
+    """Invoca ensure_azure_container conservando compatibilidad con mocks sin argumentos."""
+    if container_name == settings.azure_storage_container_name and public:
+        return ensure_azure_container()
+    try:
+        return ensure_azure_container(container_name, public=public)
+    except TypeError:
+        return ensure_azure_container()
 
 
 def save_image(content: bytes, subfolder: str, ext: str = "jpg") -> tuple[str, str]:
@@ -89,12 +167,20 @@ def save_image(content: bytes, subfolder: str, ext: str = "jpg") -> tuple[str, s
     destino = destino_dir / nombre
     destino.write_bytes(content)
 
-    # Subida a Azure Blob Storage si esta disponible
+    # Subida a Azure Blob Storage si esta disponible (contenedor privado para fotos humanas/usuarios)
     if settings.azure_storage_connection_string:
         try:
             from azure.storage.blob import ContentSettings
 
-            container = ensure_azure_container()
+            target_container = (
+                settings.azure_private_container_name
+                if is_private_path(relativo)
+                else settings.azure_storage_container_name
+            )
+            container = _resolve_azure_container(
+                target_container,
+                public=not is_private_path(relativo),
+            )
             if container is not None:
                 blob_client = container.get_blob_client(relativo)
                 mime = "image/png" if ext.lower() == "png" else "image/jpeg"
@@ -116,10 +202,39 @@ def save_image(content: bytes, subfolder: str, ext: str = "jpg") -> tuple[str, s
 
 
 def url_for(relative_path: str) -> str:
-    """URL publica absoluta del archivo (Azure CDN, Azure Blob o backend local)."""
+    """URL publica o firmada segun sensibilidad de la ruta."""
+    norm = relative_path.lstrip("/")
+    if is_private_path(norm):
+        if settings.azure_storage_connection_string:
+            kv = _parse_conn_kv(settings.azure_storage_connection_string)
+            account_name = kv.get("AccountName")
+            account_key = kv.get("AccountKey")
+            client = get_blob_service_client()
+            if account_name and account_key and client is not None:
+                try:
+                    from azure.storage.blob import BlobSasPermissions, generate_blob_sas
+
+                    exp_dt = datetime.fromtimestamp(_bucket_expiry(3600), tz=UTC)
+                    sas = generate_blob_sas(
+                        account_name=account_name,
+                        container_name=settings.azure_private_container_name,
+                        blob_name=norm,
+                        account_key=account_key,
+                        permission=BlobSasPermissions(read=True),
+                        expiry=exp_dt,
+                        start=datetime.now(UTC) - timedelta(minutes=5),
+                    )
+                    endpoint = client.primary_endpoint.rstrip("/")
+                    return f"{endpoint}/{settings.azure_private_container_name}/{norm}?{sas}"
+                except Exception as exc:  # noqa: BLE001
+                    logger.warning("No se pudo generar SAS privado para %s: %s", norm, exc)
+
+        token = sign_private_media_token(norm)
+        return f"{settings.public_base_url.rstrip('/')}/api/v1/media/private/{norm}?token={token}"
+
     # Si hay un CDN o custom domain configurado (ej. Azure CDN)
     if settings.azure_storage_public_url_base:
-        return f"{settings.azure_storage_public_url_base.rstrip('/')}/{relative_path.lstrip('/')}"
+        return f"{settings.azure_storage_public_url_base.rstrip('/')}/{norm}"
 
     # Si hay Azure Storage configurado directamente
     if settings.azure_storage_connection_string:
@@ -127,7 +242,7 @@ def url_for(relative_path: str) -> str:
         if client is not None:
             container = settings.azure_storage_container_name
             endpoint = client.primary_endpoint.rstrip("/")
-            return f"{endpoint}/{container}/{relative_path.lstrip('/')}"
+            return f"{endpoint}/{container}/{norm}"
 
     # Fallback local via backend FastAPI /media
     return f"{settings.media_url_base}/{relative_path}"
@@ -153,13 +268,22 @@ def delete_file(relative_path: str) -> bool:
             logger.warning("Fallo al eliminar archivo local (%s): %s", local, exc)
 
     if settings.azure_storage_connection_string:
-        try:
-            container = ensure_azure_container()
-            if container is not None:
-                container.delete_blob(relative_path)
-                deleted = True
-        except Exception as exc:  # noqa: BLE001
-            logger.warning("Fallo al eliminar blob en Azure (%s): %s", relative_path, exc)
+        containers = (
+            (settings.azure_private_container_name, settings.azure_storage_container_name)
+            if is_private_path(relative_path)
+            else (settings.azure_storage_container_name,)
+        )
+        for cname in dict.fromkeys(containers):
+            try:
+                container = _resolve_azure_container(
+                    cname,
+                    public=(cname != settings.azure_private_container_name),
+                )
+                if container is not None:
+                    container.delete_blob(relative_path)
+                    deleted = True
+            except Exception as exc:  # noqa: BLE001
+                logger.warning("Fallo al eliminar blob en Azure (%s/%s): %s", cname, relative_path, exc)
     return deleted
 
 
@@ -173,16 +297,25 @@ def read_bytes(relative_path: str) -> bytes:
         return local.read_bytes()
 
     if settings.azure_storage_connection_string:
-        try:
-            container = ensure_azure_container()
-            if container is not None:
-                blob_client = container.get_blob_client(relative_path)
-                data = blob_client.download_blob().readall()
-                local.parent.mkdir(parents=True, exist_ok=True)
-                local.write_bytes(data)
-                return data
-        except Exception as exc:  # noqa: BLE001
-            logger.warning("Fallo al descargar blob de Azure (%s): %s", relative_path, exc)
+        containers = (
+            (settings.azure_private_container_name, settings.azure_storage_container_name)
+            if is_private_path(relative_path)
+            else (settings.azure_storage_container_name,)
+        )
+        for cname in dict.fromkeys(containers):
+            try:
+                container = _resolve_azure_container(
+                    cname,
+                    public=(cname != settings.azure_private_container_name),
+                )
+                if container is not None:
+                    blob_client = container.get_blob_client(relative_path)
+                    data = blob_client.download_blob().readall()
+                    local.parent.mkdir(parents=True, exist_ok=True)
+                    local.write_bytes(data)
+                    return data
+            except Exception as exc:  # noqa: BLE001
+                logger.warning("Fallo al descargar blob de Azure (%s/%s): %s", cname, relative_path, exc)
 
     raise FileNotFoundError(f"Archivo no encontrado en storage: {relative_path}")
 
@@ -191,34 +324,41 @@ def _purge_azure_human_blobs(
     carpeta: str,
     max_age_seconds: float | None = None,
 ) -> list[str]:
-    """Elimina blobs en Azure bajo `carpeta/` (todos si max_age_seconds es None, o los expirados)."""
+    """Elimina blobs en Azure bajo `carpeta/` en contenedor privado y legado publico."""
     if not settings.azure_storage_connection_string:
         return []
 
     eliminados: list[str] = []
-    try:
-        from datetime import datetime
+    containers = dict.fromkeys((settings.azure_private_container_name, settings.azure_storage_container_name))
+    ahora = datetime.now(UTC)
+    prefix = f"{carpeta.rstrip('/')}/"
+    seen_container_ids: set[int] = set()
+    for cname in containers:
+        try:
+            container = _resolve_azure_container(
+                cname,
+                public=(cname != settings.azure_private_container_name),
+            )
+            if container is None or id(container) in seen_container_ids:
+                continue
+            seen_container_ids.add(id(container))
 
-        container = ensure_azure_container()
-        if container is None:
-            return []
-
-        ahora = datetime.now(UTC)
-        prefix = f"{carpeta.rstrip('/')}/"
-        for blob in container.list_blobs(name_starts_with=prefix):
-            nombre = getattr(blob, "name", None) or blob["name"]
-            if max_age_seconds is not None:
-                last_modified = getattr(blob, "last_modified", None) or blob.get("last_modified")
-                if last_modified is None:
-                    continue
-                if last_modified.tzinfo is None:
-                    last_modified = last_modified.replace(tzinfo=UTC)
-                if (ahora - last_modified).total_seconds() < max_age_seconds:
-                    continue
-            container.delete_blob(nombre)
-            eliminados.append(nombre.rsplit("/", 1)[-1])
-    except Exception as exc:  # noqa: BLE001
-        logger.warning("Fallo al purgar blobs humanos en Azure (%s): %s", carpeta, exc)
+            for blob in container.list_blobs(name_starts_with=prefix):
+                nombre = getattr(blob, "name", None) or blob["name"]
+                if max_age_seconds is not None:
+                    last_modified = getattr(blob, "last_modified", None) or blob.get("last_modified")
+                    if last_modified is None:
+                        continue
+                    if last_modified.tzinfo is None:
+                        last_modified = last_modified.replace(tzinfo=UTC)
+                    if (ahora - last_modified).total_seconds() < max_age_seconds:
+                        continue
+                container.delete_blob(nombre)
+                short = nombre.rsplit("/", 1)[-1]
+                if short not in eliminados:
+                    eliminados.append(short)
+        except Exception as exc:  # noqa: BLE001
+            logger.warning("Fallo al purgar blobs humanos en Azure (%s/%s): %s", cname, carpeta, exc)
 
     return eliminados
 

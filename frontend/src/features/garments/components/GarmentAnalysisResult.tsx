@@ -61,6 +61,7 @@ export function GarmentAnalysisResult({
   const [position, setPosition] = useState<string | null>(null);
   const [isEditorOpen, setIsEditorOpen] = useState(false);
   const [adjustedImageUrl, setAdjustedImageUrl] = useState<string | null>(null);
+  const [imageFailed, setImageFailed] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
   // Lazy initializer — must run exactly once per mounted file, not on every render.
@@ -233,13 +234,20 @@ export function GarmentAnalysisResult({
   const currentImageUrl = adjustedImageUrl ?? data.processed_image_url;
   return (
     <Card>
-      <div className="relative aspect-square w-full bg-muted">
-        {/* eslint-disable-next-line @next/next/no-img-element -- processed_image_url can be any host until Cloudinary is the only source */}
-        <img
-          src={currentImageUrl}
-          alt={`${displayCategory}, resultado del análisis`}
-          className="h-full w-full object-cover"
-        />
+      <div className="relative aspect-square w-full overflow-hidden rounded-t-xl bg-garment-studio">
+        {imageFailed ? (
+          <div className="flex h-full w-full items-center justify-center p-4 text-center text-xs text-neutral-600">
+            Vista previa no disponible
+          </div>
+        ) : (
+          // eslint-disable-next-line @next/next/no-img-element -- processed_image_url puede venir de cualquier host
+          <img
+            src={currentImageUrl}
+            alt={`${displayCategory}, resultado del análisis`}
+            onError={() => setImageFailed(true)}
+            className="h-full w-full object-contain p-3"
+          />
+        )}
         <button
           type="button"
           onClick={() => setIsEditorOpen(true)}

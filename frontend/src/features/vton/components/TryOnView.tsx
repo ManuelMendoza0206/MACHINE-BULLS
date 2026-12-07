@@ -681,14 +681,14 @@ export function TryOnView(): JSX.Element {
                   return (
                     <li
                       key={ref.garment_id}
-                      className="group relative aspect-square overflow-hidden rounded-2xl bg-muted/50 border border-border/60 transition-all hover:border-accent/50 hover:shadow-xs"
+                      className="group relative aspect-square overflow-hidden rounded-2xl bg-garment-studio border border-border/60 transition-all hover:border-accent/50 hover:shadow-xs"
                     >
                       {src ? (
                         // eslint-disable-next-line @next/next/no-img-element -- URL arbitraria del backend
                         <img
                           src={src}
                           alt={POSITION_LABEL[ref.position]}
-                          className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
+                          className="h-full w-full object-contain p-1.5 transition-transform duration-300 group-hover:scale-105"
                         />
                       ) : (
                         <span className="flex h-full items-center justify-center p-1 text-center text-[11px] text-muted-foreground">
