@@ -161,6 +161,12 @@ def test_patch_y_delete_garment_propio_y_capsula(client: Any) -> None:
     assert patched["pattern"] == "plaid"
     assert patched["processed_image_url"] != uploaded["processed_image_url"]
 
+    r_cutout = client.get(f"/api/v1/garments/{gid}/cutout")
+    assert r_cutout.status_code == 200
+    assert r_cutout.headers["content-type"] == "image/png"
+    assert r_cutout.content.startswith(b"\x89PNG\r\n\x1a\n")
+    assert client.get("/api/v1/garments/no-existe/cutout").status_code == 404
+
     # Prenda capsula global adoptada: DELETE desvincula ownership sin borrar la capsula
     session = SessionLocal()
     try:

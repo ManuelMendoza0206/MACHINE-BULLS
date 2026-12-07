@@ -341,8 +341,12 @@ export function GarmentAnalysisResult({
       <GarmentMaskEditorModal
         isOpen={isEditorOpen}
         imageUrl={currentImageUrl}
+        garmentId={data.garment_id}
         onClose={() => setIsEditorOpen(false)}
-        onSave={newUrl => setAdjustedImageUrl(newUrl)}
+        onSave={newUrl => {
+          setAdjustedImageUrl(newUrl);
+          setImageFailed(false);
+        }}
       />
     </Card>
   );

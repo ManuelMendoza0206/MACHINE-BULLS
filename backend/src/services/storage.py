@@ -38,6 +38,7 @@ _PRIVATE_PREFIXES = ("usuarios/", "humanos/")
 _DEV_MEDIA_SIGNING_SECRET = "styleme-private-media-dev-only-key-32bytes!!"
 
 _blob_service_client: Any = None
+_azure_cors_configured = False
 
 
 def is_private_path(relative_path: str) -> bool:
@@ -115,11 +116,41 @@ def get_blob_service_client() -> Any:
     return _blob_service_client
 
 
+def ensure_azure_cors(client: Any | None = None) -> bool:
+    """Configura CORS en Azure Blob Storage para permitir edicion de recortes en canvas."""
+    global _azure_cors_configured
+    if _azure_cors_configured:
+        return True
+    service_client = client or get_blob_service_client()
+    if service_client is None:
+        return False
+    try:
+        from azure.storage.blob import CorsRule
+
+        service_client.set_service_properties(
+            cors=[
+                CorsRule(
+                    allowed_origins=["*"],
+                    allowed_methods=["GET", "HEAD", "OPTIONS"],
+                    allowed_headers=["*"],
+                    exposed_headers=["*"],
+                    max_age_in_seconds=86400,
+                )
+            ]
+        )
+        _azure_cors_configured = True
+        return True
+    except Exception as exc:  # noqa: BLE001
+        logger.warning("Fallo al configurar CORS en Azure Blob Storage: %s", exc)
+        return False
+
+
 def ensure_azure_container(container_name: str | None = None, *, public: bool | None = None) -> Any:
     """Asegura la existencia del contenedor en Azure (publico para prendas/VTON, privado para usuarios)."""
     client = get_blob_service_client()
     if client is None:
         return None
+    ensure_azure_cors(client)
     name = container_name or settings.azure_storage_container_name
     is_public = (name != settings.azure_private_container_name) if public is None else public
     container_client = client.get_container_client(name)

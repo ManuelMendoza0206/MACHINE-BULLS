@@ -68,7 +68,13 @@ export function GarmentBatchUploader(): JSX.Element {
         className={allFiles.length === 0 ? 'h-full flex-1' : undefined}
       />
       {allFiles.length > 0 ? (
-        <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
+        <div
+          className={
+            allFiles.length === 1
+              ? 'grid grid-cols-1 max-w-md gap-4'
+              : 'grid grid-cols-1 gap-4 sm:grid-cols-2'
+          }
+        >
           {allFiles.map(file => {
             const queuePosition = queue.queued.indexOf(file);
             return queuePosition === -1 ? (

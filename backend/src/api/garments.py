@@ -14,7 +14,7 @@ import binascii
 import io
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Depends, HTTPException, UploadFile
+from fastapi import APIRouter, Depends, HTTPException, Response, UploadFile
 from PIL import Image, UnidentifiedImageError
 from sqlalchemy import or_
 from sqlalchemy.orm import Session
@@ -194,6 +194,31 @@ def _decode_base64_png(raw_payload: str) -> tuple[bytes, Image.Image]:
     buf = io.BytesIO()
     img.convert("RGBA").save(buf, format="PNG")
     return buf.getvalue(), img
+
+
+@router.get("/{garment_id}/cutout")
+def get_garment_cutout(
+    garment_id: str,
+    session: SessionDep,
+    user: UserDep,
+) -> Response:
+    """Sirve los bytes del recorte en mismo origen para el editor de mascara del navegador."""
+    garment = session.get(Garment, garment_id)
+    if garment is None:
+        raise HTTPException(status_code=404, detail="prenda no existe")
+    if garment.owner_id is not None and garment.owner_id != user.id:
+        raise HTTPException(status_code=403, detail="no tienes permiso para ver esta prenda")
+    target_path = garment.processed_image_path or garment.image_path
+    try:
+        data = storage.read_bytes(target_path)
+    except FileNotFoundError as exc:
+        raise HTTPException(status_code=404, detail="imagen recortada no encontrada") from exc
+    media_type = "image/png" if data.startswith(b"\x89PNG\r\n\x1a\n") else "image/jpeg"
+    return Response(
+        content=data,
+        media_type=media_type,
+        headers={"Cache-Control": "private, max-age=300"},
+    )
 
 
 @router.patch("/{garment_id}", response_model=GarmentSummary)
