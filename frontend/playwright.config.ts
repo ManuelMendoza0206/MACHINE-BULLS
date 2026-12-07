@@ -32,7 +32,11 @@ export default defineConfig({
       // apiRequest() throws at call time without this; no .env.local exists in CI/most dev
       // machines. Every e2e spec that hits the API mocks it via page.route(), so this origin
       // is never actually dialed — it only has to be a syntactically valid URL.
-      NEXT_PUBLIC_API_BASE_URL: process.env['NEXT_PUBLIC_API_BASE_URL'] ?? 'http://localhost:8000',
+      NEXT_PUBLIC_API_BASE_URL: process.env['NEXT_PUBLIC_API_BASE_URL'] ?? 'http://127.0.0.1:59999',
+      // Force mocked-API mode locally even when .env / .env.local configure Supabase credentials.
+      NEXT_PUBLIC_SUPABASE_URL: '',
+      NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: '',
+      NEXT_PUBLIC_SUPABASE_ANON_KEY: '',
       PLAYWRIGHT_TEST: '1',
     },
   },
