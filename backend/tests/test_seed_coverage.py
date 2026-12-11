@@ -80,3 +80,32 @@ def test_seed_execution_persists_in_database() -> None:
         # Verificar presencia de las 4 posiciones en la BD
         positions_in_db = {g.position for g in capsule_garments}
         assert positions_in_db == {"top", "bottom", "footwear", "outerwear"}
+
+
+def test_seed_rows_are_compatible_with_recommender_and_schema() -> None:
+    """Verifica que las prendas seedeadas tengan HSV, embedding 128-D y funcionen en recommend_outfits."""
+    from services.recommender.engine import recommend_outfits
+
+    rows = build_seed_rows(seed=42)
+    assert len(rows[0]["embedding"]) == 128
+    for row in rows:
+        color = row["dominant_colors"][0]
+        assert 0.0 <= color["h"] <= 360.0
+        assert 0.0 <= color["s"] <= 100.0
+        assert 0.0 <= color["v"] <= 100.0
+        assert 0.0 < color["mass"] <= 1.0
+
+    garments_for_engine = [
+        {
+            "id": row["id"],
+            "position": row["position"],
+            "colors": row["dominant_colors"],
+            "embedding": row["embedding"],
+            "aesthetic": row["top_aesthetics"][0]["aesthetic"],
+        }
+        for row in rows
+    ]
+    outfits = recommend_outfits(garments_for_engine, target_aesthetic="old_money", limit=3)
+    assert len(outfits) >= 1
+    assert all(0.0 <= o["chromatic_score"] <= 1.0 for o in outfits)
+    assert all("old" in o["aesthetic"].lower() for o in outfits)

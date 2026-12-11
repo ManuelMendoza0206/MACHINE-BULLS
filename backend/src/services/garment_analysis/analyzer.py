@@ -15,10 +15,13 @@ carga una sola vez por proceso (singleton) porque `from_pretrained` cuesta
 
 from __future__ import annotations
 
+import logging
 import threading
 from typing import Any
 
 from PIL import Image, ImageOps
+
+_logger = logging.getLogger(__name__)
 
 from domain.enums import CATEGORY_TO_POSITION, CLIP_CATEGORIES
 from ml.models.clip_classifier import ClipClassifier
@@ -235,9 +238,17 @@ def classify_aesthetics(
     top_confidence = resultado[0]["confidence"] if resultado else 0.0
     if settings.resnet_fallback_enabled and top_confidence < threshold:
         from services.garment_analysis.resnet_fallback_classifier import (
+            ResNetFallbackClassifier,
             get_resnet_fallback_classifier,
         )
         fallback_clf = get_resnet_fallback_classifier()
+        if isinstance(fallback_clf, ResNetFallbackClassifier) and not fallback_clf.is_trained:
+            _logger.warning(
+                "Confianza CLIP baja (%.2f < %.2f), pero no hay checkpoint ResNet-50 configurado; se conserva CLIP.",
+                top_confidence,
+                threshold,
+            )
+            return resultado
         return fallback_clf.classify(image, top_n=top_n)
 
     return resultado

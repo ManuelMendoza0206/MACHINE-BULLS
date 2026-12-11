@@ -8,6 +8,7 @@ EN EL MISMO MOMENTO DEL SEED — no como verificación posterior. Si falta algun
 
 from __future__ import annotations
 
+import colorsys
 import os
 import random
 import sys
@@ -24,7 +25,7 @@ from sqlalchemy.orm import Session
 POSITIONS = ("top", "bottom", "footwear", "outerwear")
 AESTHETICS = ("Old Money", "Streetwear", "Soft Boy", "Starboy", "Gorpcore")
 N_PRENDAS = 50
-EMBEDDING_DIM = 512
+EMBEDDING_DIM = 128
 
 PALETTE_HEX = {
     "Old Money": ["#1C2833", "#F5F5F0", "#3E2723", "#4A5568", "#D4AF37"],
@@ -58,6 +59,10 @@ def build_seed_rows(seed: int = 42) -> list[dict]:
     for idx, (pos, aes) in enumerate(combinations[:N_PRENDAS]):
         colors = PALETTE_HEX.get(aes, ["#111111", "#EEEEEE"])
         hex_color = colors[idx % len(colors)]
+        r = int(hex_color[1:3], 16)
+        g = int(hex_color[3:5], 16)
+        b = int(hex_color[5:7], 16)
+        h, s, v = colorsys.rgb_to_hsv(r / 255.0, g / 255.0, b / 255.0)
         slug = f"capsule-{pos}-{aes.lower().replace(' ', '-')}-{idx + 1}"
 
         # Embedding determinista normalizado
@@ -77,12 +82,12 @@ def build_seed_rows(seed: int = 42) -> list[dict]:
                     {
                         "name": "principal",
                         "hex": hex_color,
-                        "rgb": [
-                            int(hex_color[1:3], 16),
-                            int(hex_color[3:5], 16),
-                            int(hex_color[5:7], 16),
-                        ],
+                        "rgb": [r, g, b],
                         "percentage": 85.0,
+                        "h": round(h * 360.0, 1),
+                        "s": round(s * 100.0, 1),
+                        "v": round(v * 100.0, 1),
+                        "mass": 0.85,
                     }
                 ],
                 "top_aesthetics": [
