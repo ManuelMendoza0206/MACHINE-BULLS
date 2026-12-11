@@ -64,6 +64,7 @@ class GarmentSummary(BaseModel):
     position: GarmentPosition | None = None
     status: str = "AVAILABLE"
     pattern: str | None = None
+    is_editable: bool = True
 
 
 class GarmentStatusUpdate(BaseModel):

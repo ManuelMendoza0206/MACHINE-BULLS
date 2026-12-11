@@ -2,7 +2,7 @@
 
 import { useState, type JSX } from 'react';
 import Link from 'next/link';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Card, CardContent } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Badge } from '@/components/ui/badge';
@@ -11,7 +11,6 @@ import { cn } from '@/lib/utils/cn';
 import { GarmentCard } from '@/features/garments/components/GarmentCard';
 import { listCapsuleGarments } from '@/features/garments/api/listCapsuleGarments';
 import { adoptCapsuleGarment } from '@/features/garments/api/adoptCapsuleGarment';
-import { updateGarmentStatus } from '@/features/garments/api/updateGarmentStatus';
 import { describeGarmentError } from '@/features/garments/lib/describeGarmentError';
 import { CheckCircle2 } from 'lucide-react';
 
@@ -22,6 +21,7 @@ type AdoptState = 'idle' | 'adopting' | 'adopted' | 'error';
  * verificable"). Selección múltiple + adopción por prenda.
  */
 export function CapsuleCatalogGrid(): JSX.Element {
+  const queryClient = useQueryClient();
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [adoptState, setAdoptState] = useState<Record<string, AdoptState>>({});
   const [adoptBannerError, setAdoptBannerError] = useState<string | null>(null);
@@ -69,21 +69,17 @@ export function CapsuleCatalogGrid(): JSX.Element {
     const successCount = results.filter(r => r.status === 'fulfilled').length;
     if (successCount > 0) {
       setAdoptedSuccessCount(successCount);
+      void Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['garments-list'] }),
+        queryClient.invalidateQueries({ queryKey: ['garments'] }),
+        queryClient.invalidateQueries({ queryKey: ['capsule'] }),
+        queryClient.invalidateQueries({ queryKey: ['wardrobe', 'analytics'] }),
+      ]);
     }
     if (firstFailure) {
       setAdoptBannerError(describeGarmentError(firstFailure.reason));
     } else {
       setSelectedIds(new Set());
-    }
-  };
-
-  const handleToggleStatus = async (id: string, currentStatus?: string) => {
-    const nextStatus = currentStatus === 'LAUNDRY' ? 'AVAILABLE' : 'LAUNDRY';
-    try {
-      await updateGarmentStatus(id, nextStatus);
-      await query.refetch();
-    } catch {
-      // Ignorar fallo en mock
     }
   };
 
@@ -242,34 +238,11 @@ export function CapsuleCatalogGrid(): JSX.Element {
               selected={selectedIds.has(garment.id)}
               onToggleSelect={() => toggle(garment.id)}
               footer={
-                <div className="flex flex-col gap-1 w-full">
-                  {state === 'adopted' ? (
-                    <Badge variant="success">Adoptada</Badge>
-                  ) : state === 'error' ? (
-                    <Badge variant="warning">Error al adoptar</Badge>
-                  ) : null}
-                  <div className="flex items-center justify-between text-[10px] text-muted-foreground pt-1 border-t border-border/30">
-                    <span
-                      className={
-                        garment.status === 'LAUNDRY'
-                          ? 'text-amber-500 font-medium'
-                          : 'text-emerald-500 font-medium'
-                      }
-                    >
-                      {garment.status === 'LAUNDRY' ? 'En lavado' : 'Disponible'}
-                    </span>
-                    <button
-                      type="button"
-                      onClick={e => {
-                        e.stopPropagation();
-                        void handleToggleStatus(garment.id, garment.status);
-                      }}
-                      className="hover:text-foreground underline cursor-pointer"
-                    >
-                      {garment.status === 'LAUNDRY' ? 'Limpia' : 'Lavar'}
-                    </button>
-                  </div>
-                </div>
+                state === 'adopted' ? (
+                  <Badge variant="success">Adoptada</Badge>
+                ) : state === 'error' ? (
+                  <Badge variant="warning">Error al adoptar</Badge>
+                ) : undefined
               }
             />
           );

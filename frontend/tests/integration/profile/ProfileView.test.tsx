@@ -51,10 +51,25 @@ describe('ProfileView', () => {
     expect(screen.getByText('Parte superior')).toBeInTheDocument();
     // Proveedor VTON desde /health — clave para la demo (mock hoy, VM mañana).
     expect(await screen.findByTestId('vton-provider')).toHaveTextContent('mock');
-    expect(screen.getByText(/openai\/clip-vit-base-patch32/)).toBeInTheDocument();
+    expect(screen.getByText(/patrickjohncyh\/fashion-clip/)).toBeInTheDocument();
     expect(
       await screen.findByRole('heading', { name: /mi foto guardada para el probador/i })
     ).toBeInTheDocument();
+  });
+
+  it('muestra el clip_model reportado por /health cuando el backend lo incluye', async () => {
+    server.use(
+      http.get('*/health', () =>
+        HttpResponse.json({
+          status: 'ok',
+          vton_provider: 'catvton',
+          clip_model: 'patrickjohncyh/fashion-clip-v2',
+        })
+      )
+    );
+
+    renderWithProviders(<ProfileView />);
+    expect(await screen.findByText(/patrickjohncyh\/fashion-clip-v2/)).toBeInTheDocument();
   });
 
   it('ofrece cerrar sesión', async () => {

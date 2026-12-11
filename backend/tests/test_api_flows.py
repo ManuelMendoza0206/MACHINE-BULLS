@@ -60,7 +60,9 @@ def _esperar_job_terminal(client: Any, job_id: str, timeout_s: float = 5.0) -> d
 def test_health(client: Any) -> None:
     r = client.get("/health")
     assert r.status_code == 200
-    assert r.json()["status"] == "ok"
+    body = r.json()
+    assert body["status"] == "ok"
+    assert body["clip_model"]
 
 
 def test_me_devuelve_identidad_del_mvp(client: Any) -> None:
@@ -126,6 +128,48 @@ def test_list_garments_devuelve_prendas_propias(client: Any) -> None:
     item = next(g for g in r.json()["garments"] if g["id"] == j["garment_id"])
     assert item["dominant_aesthetic"] == "casual"
     assert item["processed_image_url"].startswith("http")
+    assert item["is_editable"] is True
+
+
+def test_list_garments_marks_adopted_capsule_not_editable_and_analytics_allows_null_position(
+    client: Any,
+) -> None:
+    from db.session import SessionLocal
+    from domain.models import Garment, GarmentOwnership, new_uuid
+    from services.auth import get_demo_user
+
+    session = SessionLocal()
+    try:
+        demo = get_demo_user(session)
+        cap = Garment(
+            id=new_uuid(),
+            owner_id=None,
+            category="accessory",
+            position=None,
+            image_path="capsule/acc.png",
+            processed_image_path="capsule/acc.png",
+            dominant_colors=[{"hex": "#222222", "h": 0, "s": 0, "v": 13}],
+            top_aesthetics=[{"aesthetic": "minimalist", "confidence": 0.9}],
+        )
+        session.add(cap)
+        session.flush()
+        session.add(
+            GarmentOwnership(id=new_uuid(), user_id=demo.id, garment_id=cap.id, source="capsule")
+        )
+        session.commit()
+        cap_id = cap.id
+    finally:
+        session.close()
+
+    r = client.get("/api/v1/garments")
+    assert r.status_code == 200
+    item = next(g for g in r.json()["garments"] if g["id"] == cap_id)
+    assert item["is_editable"] is False
+
+    r_analytics = client.get("/api/v1/garments/analytics")
+    assert r_analytics.status_code == 200
+    unworn = next(g for g in r_analytics.json()["unworn_garments"] if g["id"] == cap_id)
+    assert unworn["position"] is None
 
 
 def test_patch_y_delete_garment_propio_y_capsula(client: Any) -> None:

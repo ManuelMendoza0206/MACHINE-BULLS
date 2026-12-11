@@ -161,4 +161,8 @@ async def _shutdown() -> None:
 @app.get("/health")
 def health() -> dict:
     """Healthcheck para la demo y para el compose."""
-    return {"status": "ok", "vton_provider": settings.vton_provider}
+    return {
+        "status": "ok",
+        "vton_provider": settings.vton_provider,
+        "clip_model": settings.clip_model_name,
+    }

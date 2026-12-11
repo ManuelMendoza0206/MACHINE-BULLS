@@ -213,14 +213,18 @@ export function MyWardrobeGrid({ onGoUpload }: { onGoUpload?: () => void }): JSX
                         {STATUS_LABEL[currentStatus] ?? currentStatus}
                       </span>
                       <div className="flex items-center gap-2">
-                        <button
-                          type="button"
-                          disabled={isBusy}
-                          onClick={() => void handleToggleLaundry(g.id, currentStatus)}
-                          className="text-muted-foreground hover:text-foreground underline cursor-pointer disabled:opacity-50"
-                        >
-                          {currentStatus === 'LAUNDRY' ? 'Limpia' : 'Lavar'}
-                        </button>
+                        {g.is_editable !== false ? (
+                          <button
+                            type="button"
+                            disabled={isBusy}
+                            onClick={() => void handleToggleLaundry(g.id, currentStatus)}
+                            className="text-muted-foreground hover:text-foreground underline cursor-pointer disabled:opacity-50"
+                          >
+                            {currentStatus === 'LAUNDRY' ? 'Limpia' : 'Lavar'}
+                          </button>
+                        ) : (
+                          <span className="text-[10px] text-muted-foreground">Cápsula</span>
+                        )}
                         <button
                           type="button"
                           disabled={isBusy}

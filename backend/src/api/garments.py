@@ -115,8 +115,9 @@ def upload_garment(
     )
 
 
-def _garment_a_summary(g: Garment) -> GarmentSummary:
+def _garment_a_summary(g: Garment, *, user_id: str | None = None) -> GarmentSummary:
     """Serializa un Garment a GarmentSummary reutilizado en listings y updates."""
+    is_editable = (g.owner_id == user_id) if user_id is not None else (g.owner_id is not None)
     return GarmentSummary(
         id=g.id,
         processed_image_url=storage.url_for(g.processed_image_path),
@@ -126,6 +127,7 @@ def _garment_a_summary(g: Garment) -> GarmentSummary:
         position=g.position,
         status=getattr(g, "status", "AVAILABLE"),
         pattern=getattr(g, "pattern", None),
+        is_editable=is_editable,
     )
 
 
@@ -145,7 +147,7 @@ def list_capsule(
         .all()
     )
 
-    resumen = [_garment_a_summary(g) for g in catalogo]
+    resumen = [_garment_a_summary(g, user_id=user.id) for g in catalogo]
     return CapsuleCatalogResponse(garments=resumen)
 
 
@@ -175,7 +177,7 @@ def update_garment_status(
     session.commit()
     session.refresh(garment)
 
-    return _garment_a_summary(garment)
+    return _garment_a_summary(garment, user_id=user.id)
 
 
 def _decode_base64_png(raw_payload: str) -> tuple[bytes, Image.Image]:
@@ -262,7 +264,7 @@ def update_garment(
 
     session.commit()
     session.refresh(garment)
-    return _garment_a_summary(garment)
+    return _garment_a_summary(garment, user_id=user.id)
 
 
 @router.delete("/{garment_id}")
@@ -331,7 +333,7 @@ def list_garments(
         query = query.filter(Garment.status == status)
 
     garments = query.order_by(Garment.created_at.desc()).all()
-    return GarmentsListResponse(garments=[_garment_a_summary(g) for g in garments])
+    return GarmentsListResponse(garments=[_garment_a_summary(g, user_id=user.id) for g in garments])
 
 
 @router.get("/analytics", response_model=WardrobeAnalyticsResponse)
