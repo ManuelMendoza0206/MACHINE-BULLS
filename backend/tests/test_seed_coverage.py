@@ -141,3 +141,28 @@ def test_seed_refresh_upgrades_legacy_512d_rows_preserving_ids() -> None:
         assert len(refreshed.embedding) == 128
         assert "h" in refreshed.dominant_colors[0]
         assert "mass" in refreshed.dominant_colors[0]
+
+
+def test_seed_refresh_skips_asset_upload_when_catalog_already_current(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Cuando las 50 prendas ya estan al dia, --refresh no re-verifica assets en Azure."""
+    import seed_capsule_catalog
+
+    calls: list[int] = []
+
+    def fake_upload(changed_rows: list[dict]) -> int:
+        calls.append(len(changed_rows))
+        return 0
+
+    monkeypatch.setattr(seed_capsule_catalog, "_upload_capsule_assets", fake_upload)
+
+    engine = create_engine("sqlite:///:memory:", future=True)
+    Base.metadata.create_all(bind=engine)
+    with Session(engine) as session:
+        assert run(session=session, upload_assets=True) == 50
+        assert calls == [50]
+
+        calls.clear()
+        assert run(session=session, refresh_stale=True, upload_assets=True) == 0
+        assert calls == []

@@ -1,5 +1,5 @@
-# StyleMe — stack completo para la demo: Postgres/pgvector + backend (FastAPI/CLIP)
-# + frontend (Next.js). Todo sale con:
+# StyleMe — stack completo para la demo: Supabase Postgres (por defecto via backend/.env) + backend (FastAPI/CLIP)
+# + frontend (Next.js). Para Postgres local opcional: `--profile local-db` y `DB_MODE=local`. Todo sale con:
 #
 #   docker compose -f infra/docker-compose.yml up --build
 #
@@ -30,6 +30,7 @@ services:
       timeout: 3s
       retries: 10
   db:
+    profiles: ["local-db"]
     image: pgvector/pgvector:pg16
     container_name: styleme-db
     restart: unless-stopped
@@ -57,10 +58,9 @@ services:
       - path: ../backend/.env # DATABASE_URL (Supabase), AZURE_STORAGE_*, REPLICATE_API_TOKEN
         required: false
     environment:
-      # Postgres local por defecto. Sobrescribir DATABASE_URL en infra/.env
-      # (junto a DB_MODE=supabase) para optar por Supabase.
-      DATABASE_URL: ${DATABASE_URL:-postgresql+psycopg://styleme:styleme_mvp@db:5432/styleme}
-      DB_MODE: ${DB_MODE:-local}
+      # Supabase por defecto (DATABASE_URL viene de ../backend/.env).
+      # Para Postgres local opcional: DB_MODE=local, DATABASE_URL local en ../backend/.env y `--profile local-db`.
+      DB_MODE: ${DB_MODE:-supabase}
       # Cola ARQ (el endpoint encola; worker service consume).
       REDIS_URL: redis://redis:6379/0
       # URLs absolutas de /media para el navegador (localhost:8000 publicado).
@@ -100,15 +100,11 @@ services:
       - path: ../backend/.env
         required: false
     environment:
-      DATABASE_URL: ${DATABASE_URL:-postgresql+psycopg://styleme:styleme_mvp@db:5432/styleme}
-      DB_MODE: ${DB_MODE:-local}
+      DB_MODE: ${DB_MODE:-supabase}
       MEDIA_DIR: /app/media
     volumes:
       - styleme-media:/app/media
     command: ["sh", "-c", "python /app/scripts/apply_migrations.py && python /app/scripts/seed_capsule_catalog.py --refresh"]
-    depends_on:
-      db:
-        condition: service_healthy
 
   # Worker ARQ: consume la cola de Redis y corre el pipeline VTON (mock,
   # catvton http o Replicate segun env). Misma imagen que el backend (tiene
@@ -126,8 +122,7 @@ services:
       - path: ../backend/.env
         required: false
     environment:
-      DATABASE_URL: ${DATABASE_URL:-postgresql+psycopg://styleme:styleme_mvp@db:5432/styleme}
-      DB_MODE: ${DB_MODE:-local}
+      DB_MODE: ${DB_MODE:-supabase}
       REDIS_URL: redis://redis:6379/0
       PUBLIC_BASE_URL: http://localhost:8000
       VTON_PROVIDER: ${VTON_PROVIDER:-mock}

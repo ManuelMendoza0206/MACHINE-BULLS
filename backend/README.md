@@ -27,13 +27,13 @@ uvicorn main:app --reload --app-dir src   # http://localhost:8000
 Nota: `source` root del repo también sirve para tests (`backend\tests`). SQLite
 se conserva para la ejecución nativa de demo. En Postgres, la API exige que el
 runner haya creado `schema_migrations`; no hace `create_all` ni ALTERs implícitos.
-El stack completo (Postgres+Redis+migraciones+backend+worker+frontend) sale con
+El stack completo (Redis+migraciones+backend+worker+frontend contra Supabase) sale con
 `docker compose -f infra/docker-compose.yml up -d --build` (raíz del repo).
 
-Compose usa Postgres local por defecto. Para Supabase, define `DATABASE_URL` y
-`DB_MODE=supabase` en el archivo de entorno que pases con `--env-file`; usa una
-URL con esquema `postgresql+psycopg://` o `postgresql://`. El contenedor local
-de Postgres sigue iniciándose en este modo, aunque la app se conecte a Supabase.
+Compose usa Supabase por defecto (`DB_MODE=supabase` en `infra/.env` y
+`DATABASE_URL` en `backend/.env` con esquema `postgresql+psycopg://` o
+`postgresql://`). El servicio `db` local vive bajo el perfil opcional
+`--profile local-db` y no se inicia por defecto.
 
 Contracts: `docs/context/plan-base.md` §11 + `openspec/specs/backend/domain-and-database/spec.md`
 

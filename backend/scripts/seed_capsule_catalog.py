@@ -213,20 +213,24 @@ def _needs_refresh(garment: Any) -> bool:
     return any(k not in colors[0] for k in ("h", "s", "v", "mass"))
 
 
-def _insert_rows(session: Session, rows: list[dict], *, refresh_stale: bool = False) -> int:
+def _insert_rows(
+    session: Session,
+    rows: list[dict],
+    *,
+    refresh_stale: bool = False,
+    upload_assets: bool = False,
+) -> int:
     from domain.models import Garment
 
     inserted = 0
     refreshed = 0
+    changed_rows: list[dict] = []
+    existing_by_path = {
+        g.image_path: g
+        for g in session.query(Garment).filter(Garment.owner_id.is_(None)).all()
+    }
     for r in rows:
-        exists = (
-            session.query(Garment)
-            .filter(
-                Garment.image_path == r["image_path"],
-                Garment.owner_id.is_(None),
-            )
-            .first()
-        )
+        exists = existing_by_path.get(r["image_path"])
         if not exists:
             garment = Garment(
                 id=r["id"],
@@ -240,14 +244,20 @@ def _insert_rows(session: Session, rows: list[dict], *, refresh_stale: bool = Fa
                 embedding=r["embedding"],
             )
             session.add(garment)
+            existing_by_path[r["image_path"]] = garment
             inserted += 1
+            changed_rows.append(r)
         elif refresh_stale and _needs_refresh(exists):
             exists.dominant_colors = r["dominant_colors"]
             exists.top_aesthetics = r["top_aesthetics"]
             exists.embedding = r["embedding"]
             refreshed += 1
+            changed_rows.append(r)
 
     session.commit()
+    if upload_assets and changed_rows:
+        uploaded = _upload_capsule_assets(changed_rows)
+        print(f"[OK] Assets capsula en Azure/local verificados (nuevos blobs subidos: {uploaded}).")
     print(
         f"[OK] Seed cápsula completado: {inserted} prendas insertadas, {refreshed} actualizadas "
         f"con cobertura verificada ({len(POSITIONS)}x{len(AESTHETICS)})."
@@ -260,28 +270,40 @@ def run(
     session: Session | None = None,
     upload_assets: bool = False,
     refresh_stale: bool = False,
+    verify_assets: bool = False,
 ) -> int:
     """Ejecuta el seed en la base de datos con verificación previa de cobertura."""
     rows = build_seed_rows()
     verify_coverage(rows)
 
     if session is not None:
-        return _insert_rows(session, rows, refresh_stale=refresh_stale)
+        return _insert_rows(session, rows, refresh_stale=refresh_stale, upload_assets=upload_assets)
 
-    if upload_assets:
+    if upload_assets and verify_assets:
         uploaded = _upload_capsule_assets(rows)
         print(f"[OK] Assets capsula en Azure/local verificados (nuevos blobs subidos: {uploaded}).")
 
     from db.session import SessionLocal
 
     with SessionLocal() as db_session:
-        return _insert_rows(db_session, rows, refresh_stale=refresh_stale)
+        return _insert_rows(
+            db_session,
+            rows,
+            refresh_stale=refresh_stale,
+            upload_assets=upload_assets and not verify_assets,
+        )
 
 
 def main() -> int:
     refresh = "--refresh" in sys.argv[1:]
+    verify_assets = "--verify-assets" in sys.argv[1:]
     try:
-        run(os.getenv("DATABASE_URL"), upload_assets=True, refresh_stale=refresh)
+        run(
+            os.getenv("DATABASE_URL"),
+            upload_assets=True,
+            refresh_stale=refresh,
+            verify_assets=verify_assets,
+        )
     except SeedCoverageError as exc:
         print(f"[ERR] Seed abortado por falta de cobertura: {exc}", file=sys.stderr)
         return 1
