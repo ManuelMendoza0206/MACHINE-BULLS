@@ -406,3 +406,41 @@ def test_create_packing_plan(client: Any) -> None:
         assert "tip" in data
     finally:
         session.close()
+
+
+def test_confirm_manual_plan_without_outfit_id_logs_usage_for_analytics() -> None:
+    """Confirmar un plan manual o de viaje (outfit_id=None) debe crear OutfitUsageLog y sumar en /analytics."""
+    session = SessionLocal()
+    try:
+        user = get_demo_user(session)
+        g_top, g_bottom, _g_shoes = _seed_test_garments(session, user.id)
+        top_id, bottom_id = g_top.id, g_bottom.id
+        user_id = user.id
+    finally:
+        session.close()
+
+    create_resp = client.post(
+        "/api/v1/planner",
+        json={
+            "user_id": user_id,
+            "planned_date": "2026-12-01",
+            "garment_ids": [top_id, bottom_id],
+            "occasion": "Viaje",
+        },
+    )
+    assert create_resp.status_code == 201, create_resp.text
+    plan = create_resp.json()
+    assert plan["outfit_id"] is None
+
+    confirm_resp = client.patch(f"/api/v1/planner/{plan['id']}/confirm?send_to_laundry=false")
+    assert confirm_resp.status_code == 200, confirm_resp.text
+    confirmed = confirm_resp.json()
+    assert confirmed["usage_logged"] is True
+    assert confirmed["plan"]["outfit_id"] is not None
+
+    analytics_resp = client.get("/api/v1/garments/analytics")
+    assert analytics_resp.status_code == 200
+    analytics = analytics_resp.json()
+    assert analytics["utilization_rate"] > 0
+    worn_ids = {item["id"] for item in analytics["most_worn_garments"]}
+    assert {top_id, bottom_id} <= worn_ids

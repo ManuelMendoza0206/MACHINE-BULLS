@@ -115,10 +115,14 @@ export function PlannerView(): React.JSX.Element {
         ? 'Error al cargar los planes.'
         : null);
 
-  async function refreshPlannerData(includeGarments = false) {
+  async function refreshPlannerData(includeGarments = false, includeAnalytics = false) {
     await queryClient.invalidateQueries({ queryKey: ['planner', 'plans'] });
     if (includeGarments) {
       await queryClient.invalidateQueries({ queryKey: ['garments-list'] });
+      await queryClient.invalidateQueries({ queryKey: ['garments'] });
+    }
+    if (includeAnalytics) {
+      await queryClient.invalidateQueries({ queryKey: ['wardrobe', 'analytics'] });
     }
   }
 
@@ -172,7 +176,7 @@ export function PlannerView(): React.JSX.Element {
             : '¡Uso confirmado con éxito!'
         );
         setTimeout(() => setSuccessMessage(null), 3500);
-        await refreshPlannerData(sendToLaundry);
+        await refreshPlannerData(sendToLaundry, true);
       } catch (err: unknown) {
         setActionError(err instanceof Error ? err.message : 'Error al confirmar uso.');
       }
