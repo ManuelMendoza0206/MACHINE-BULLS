@@ -9,6 +9,8 @@ Especificación: openspec/specs/backend/garment-analysis-service/spec.md
 from __future__ import annotations
 
 import logging
+import os
+from pathlib import Path
 from typing import Any
 
 from PIL import Image
@@ -36,9 +38,17 @@ class ResNetFallbackClassifier:
         self.model_path = model_path
         self._model = None
         self._transform = None
+        self._has_weights = False
+
+    @property
+    def is_trained(self) -> bool:
+        """True únicamente cuando existe un checkpoint cargado o disponible en disco."""
+        if self._has_weights:
+            return True
+        return bool(self.model_path and Path(self.model_path).is_file())
 
     def _init_model(self) -> None:
-        if self._model is not None:
+        if self._transform is not None and (self._model is not None or not self.is_trained):
             return
 
         try:
@@ -54,25 +64,25 @@ class ResNetFallbackClassifier:
                 ]
             )
 
-            # Carga arquitectura ResNet-50 con cabezal ajustado al número de estéticas
+            if not self.model_path or not Path(self.model_path).is_file():
+                self._model = None
+                self._has_weights = False
+                return
+
             resnet = models.resnet50(weights=None)
             num_features = resnet.fc.in_features
             resnet.fc = nn.Linear(num_features, len(self.aesthetics))
-
-            if self.model_path:
-                try:
-                    state_dict = torch.load(self.model_path, map_location=self.device)
-                    resnet.load_state_dict(state_dict)
-                    logger.info("ResNet-50 fallback cargado desde %s", self.model_path)
-                except Exception as exc:  # noqa: BLE001
-                    logger.warning("No se pudo cargar checkpoint de ResNet-50 (%s): %s", self.model_path, exc)
-
+            state_dict = torch.load(self.model_path, map_location=self.device)
+            resnet.load_state_dict(state_dict)
             resnet.eval()
             resnet.to(self.device)
             self._model = resnet
+            self._has_weights = True
+            logger.info("ResNet-50 fallback cargado desde %s", self.model_path)
         except Exception as exc:  # noqa: BLE001
-            logger.warning("Torch/Torchvision no disponible para ResNet-50 fallback: %s", exc)
+            logger.warning("ResNet-50 fallback no disponible con pesos entrenados: %s", exc)
             self._model = None
+            self._has_weights = False
 
     def preprocess_image(self, image: Image.Image) -> Any:
         """Normaliza la imagen a 224x224 RGB con normalización ImageNet."""
@@ -156,5 +166,6 @@ def get_resnet_fallback_classifier() -> ResNetFallbackClassifier:
     """Singleton perezoso del clasificador ResNet-50 fallback."""
     global _fallback_instance
     if _fallback_instance is None:
-        _fallback_instance = ResNetFallbackClassifier()
+        env_path = os.environ.get("RESNET_FALLBACK_MODEL_PATH") or None
+        _fallback_instance = ResNetFallbackClassifier(model_path=env_path)
     return _fallback_instance

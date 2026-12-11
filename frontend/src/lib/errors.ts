@@ -14,6 +14,7 @@ export abstract class StyleMeError extends Error {
 }
 
 export class ApiError extends StyleMeError {
+  override readonly name = 'ApiError';
   readonly code = 'API_ERROR';
 
   constructor(
@@ -28,6 +29,7 @@ export class ApiError extends StyleMeError {
 }
 
 export class ValidationError extends StyleMeError {
+  override readonly name = 'ValidationError';
   readonly code = 'VALIDATION_ERROR';
 
   constructor(
@@ -41,6 +43,7 @@ export class ValidationError extends StyleMeError {
 }
 
 export class NetworkError extends StyleMeError {
+  override readonly name = 'NetworkError';
   readonly code = 'NETWORK_ERROR';
 
   constructor(message: string, cause?: unknown) {
@@ -50,6 +53,7 @@ export class NetworkError extends StyleMeError {
 }
 
 export class VtonJobTimeoutError extends StyleMeError {
+  override readonly name = 'VtonJobTimeoutError';
   readonly code = 'VTON_JOB_TIMEOUT';
 
   constructor(

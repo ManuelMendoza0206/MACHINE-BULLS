@@ -78,7 +78,7 @@ export function SmartShoppingView(): JSX.Element {
             <Badge variant="outline" className="text-accent border-accent/30 text-xs">
               Antes de comprar
             </Badge>
-            <span className="text-xs text-muted-foreground">Decisiones inteligentes</span>
+            <span className="text-xs text-muted-foreground">Antes de pasar por caja</span>
           </div>
           <h1 className="text-3xl font-extrabold tracking-tight text-foreground">
             Asistente de compra
@@ -122,8 +122,7 @@ export function SmartShoppingView(): JSX.Element {
               Haz clic para seleccionar o arrastra la foto de la prenda
             </h3>
             <p className="text-xs text-muted-foreground max-w-md">
-              Soporta fotos tomadas en el probador de la tienda, capturas de pantalla de Zara,
-              Shein, H&M o tiendas online.
+              Sirven fotos del probador de la tienda o capturas de cualquier tienda online.
             </p>
           </div>
           <Button type="button" size="sm" className="rounded-full mt-2 pointer-events-none">
@@ -138,11 +137,10 @@ export function SmartShoppingView(): JSX.Element {
           <Loader2 className="h-10 w-10 text-accent animate-spin" aria-hidden="true" />
           <div className="space-y-1">
             <h3 className="text-base font-semibold text-foreground">
-              Analizando compatibilidad con tu guardarropa...
+              Revisando cómo va con tu armario...
             </h3>
             <p className="text-xs text-muted-foreground">
-              Analizando la prenda, buscando combinaciones con tu armario y comprobando si ya tienes
-              algo similar.
+              Buscamos prendas parecidas que ya tengas y posibles conjuntos nuevos.
             </p>
           </div>
         </Card>
@@ -167,12 +165,12 @@ export function SmartShoppingView(): JSX.Element {
                 <span className="text-xs text-muted-foreground uppercase tracking-wider block mb-2 font-medium">
                   Prenda que quieres comprar
                 </span>
-                <div className="aspect-square w-full rounded-2xl overflow-hidden bg-muted/40 border border-border/50 relative">
+                <div className="aspect-square w-full rounded-2xl overflow-hidden bg-garment-studio border border-border/50 relative">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img
                     src={evaluation.candidate_garment.processed_image_url}
                     alt={evaluation.candidate_garment.category}
-                    className="w-full h-full object-cover"
+                    className="w-full h-full object-contain p-2"
                   />
                 </div>
               </div>

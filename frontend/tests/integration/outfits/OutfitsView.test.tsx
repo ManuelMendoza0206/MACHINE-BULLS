@@ -8,6 +8,7 @@ import { mswError, mswJson, mswNetworkError } from '../../utils/http';
 import recommendFixture from '../../fixtures/api/outfitRecommendationResponse.json';
 import capsuleFixture from '../../fixtures/api/capsuleCatalogResponse.json';
 import { OutfitsView } from '@/features/outfits/components/OutfitsView';
+import { setDefaultAesthetic } from '@/features/profile/lib/profilePreferences';
 import type { Outfit } from '@/schemas/api/outfits';
 
 const ME_UUID = 'aaaaaaaa-4567-4891-8901-abcdef123456';
@@ -95,7 +96,15 @@ describe('OutfitsView', () => {
     expect(screen.getByRole('button', { name: /subir prendas/i })).toBeInTheDocument();
   });
 
-  it('permite descartar un outfit, lo retira de la superficie y persiste en localStorage (PRODUCT.md)', async () => {
+  it('permite descartar un outfit, lo retira de la superficie, llama a DELETE y persiste en localStorage (PRODUCT.md)', async () => {
+    const deletedIds: string[] = [];
+    server.use(
+      http.delete('*/api/v1/outfits/:id', ({ params }) => {
+        deletedIds.push(String(params['id']));
+        return HttpResponse.json({ deleted: true, id: String(params['id']) });
+      })
+    );
+
     renderWithProviders(<OutfitsView />);
 
     const dismissBtn = await screen.findByRole('button', { name: /descartar outfit/i });
@@ -105,6 +114,7 @@ describe('OutfitsView', () => {
 
     // Al descartar el único outfit del fixture, muestra el estado de todas descartadas
     expect(await screen.findByText('Descartaste todas las combinaciones')).toBeInTheDocument();
+    expect(deletedIds).toContain('8c7f8b1a-1234-4567-8901-abcdef123456');
 
     // Verifica persistencia en localStorage
     const stored = window.localStorage.getItem(`styleme:dismissed-outfits:${ME_UUID}`);
@@ -116,6 +126,25 @@ describe('OutfitsView', () => {
 
     // Vuelve a mostrar el outfit
     expect(await screen.findByRole('button', { name: /probar puesto/i })).toBeInTheDocument();
+  });
+
+  it('usa la estética favorita guardada en perfil cuando no hay query param en la URL', async () => {
+    setDefaultAesthetic(ME_UUID, 'old_money');
+    let capturedBody: Record<string, unknown> | null = null;
+    server.use(
+      http.post('*/api/v1/outfits/recommend', async ({ request }) => {
+        capturedBody = (await request.json()) as Record<string, unknown>;
+        return HttpResponse.json(recommendFixture);
+      })
+    );
+
+    renderWithProviders(<OutfitsView />);
+
+    expect(await screen.findByRole('button', { name: /probar puesto/i })).toBeInTheDocument();
+    expect(capturedBody).toMatchObject({
+      target_aesthetic: 'old_money',
+      user_id: ME_UUID,
+    });
   });
 
   it('permite calificar outfits con like/dislike y persiste la preferencia (86e31bceh)', async () => {
@@ -131,6 +160,7 @@ describe('OutfitsView', () => {
   });
 
   it('prioriza el query param ?aesthetic sobre la preferencia del perfil y permite removerlo', async () => {
+    setDefaultAesthetic(ME_UUID, 'old_money');
     mockSearchParams = new URLSearchParams('aesthetic=formal');
     let capturedBody: Record<string, unknown> | null = null;
 

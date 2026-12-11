@@ -81,7 +81,7 @@ export function AuthScreenLayout({
                 <div>
                   <p className="text-xs font-bold text-foreground">Armonía de color</p>
                   <p className="text-[11px] text-muted-foreground mt-0.5">
-                    Evalúa el contraste y la afinidad de estilo entre las prendas elegidas.
+                    Revisa el contraste y si las prendas elegidas combinan entre sí.
                   </p>
                 </div>
               </div>
@@ -93,7 +93,7 @@ export function AuthScreenLayout({
                 <div>
                   <p className="text-xs font-bold text-foreground">Prueba por capas</p>
                   <p className="text-[11px] text-muted-foreground mt-0.5">
-                    Superpone pantalón, camiseta y abrigo respetando la postura de tu cuerpo.
+                    Pruébate pantalón, camiseta y abrigo respetando tu postura.
                   </p>
                 </div>
               </div>
@@ -103,7 +103,7 @@ export function AuthScreenLayout({
           <div className="pt-6 border-t border-border/60 flex items-center justify-between text-xs text-muted-foreground">
             <div className="flex items-center gap-2">
               <ShieldCheck className="h-4 w-4 text-accent" />
-              <span>Tus fotos se procesan de forma privada</span>
+              <span>Tus fotos se mantienen privadas</span>
             </div>
             <ThemeToggle className="rounded-full hover:bg-muted" />
           </div>

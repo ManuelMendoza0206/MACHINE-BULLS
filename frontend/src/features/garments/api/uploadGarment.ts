@@ -9,7 +9,7 @@ export function uploadGarment(file: File, signal?: AbortSignal): Promise<Garment
       path: '/api/v1/garments/upload',
       method: 'POST',
       body: formData,
-      timeoutMs: 20_000,
+      timeoutMs: 60_000,
       signal,
     },
     GarmentUploadResponseSchema

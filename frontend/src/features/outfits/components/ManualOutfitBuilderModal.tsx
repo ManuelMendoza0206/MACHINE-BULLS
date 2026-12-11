@@ -133,7 +133,7 @@ export function ManualOutfitBuilderModal({
                 Arma tu propio outfit
               </h3>
               <p className="text-xs text-muted-foreground">
-                Elige prendas de tu armario y evalúa su armonía cromática y compatibilidad en vivo.
+                Elige prendas de tu armario y revisa al momento qué tan bien combinan.
               </p>
             </div>
           </div>
@@ -197,12 +197,12 @@ export function ManualOutfitBuilderModal({
                         : 'border-border/60 hover:border-accent/50'
                   )}
                 >
-                  <div className="aspect-square w-full overflow-hidden rounded-xl bg-muted/30">
+                  <div className="aspect-square w-full overflow-hidden rounded-xl bg-garment-studio">
                     {/* eslint-disable-next-line @next/next/no-img-element -- garment URL */}
                     <img
                       src={g.processed_image_url}
                       alt={`${g.category} (${posLabel})`}
-                      className="h-full w-full object-cover"
+                      className="h-full w-full object-contain p-1.5"
                     />
                   </div>
                   <p className="mt-1 truncate text-[11px] font-semibold capitalize text-foreground">
@@ -343,7 +343,7 @@ export function ManualOutfitBuilderModal({
                 onClick={() => onAskStylist(evaluatedOutfit)}
               >
                 <Wand2 className="h-3.5 w-3.5" />
-                <span>Profundizar con Estilista IA</span>
+                <span>Pedir opinión de estilo</span>
               </Button>
             </div>
           </div>

@@ -33,7 +33,7 @@ export type WeatherResponse = z.infer<typeof WeatherResponseSchema>;
 export const WardrobeAnalyticsItemSchema = z.object({
   id: z.string(),
   category: z.string(),
-  position: z.string(),
+  position: z.string().nullable(),
   image_url: z.string(),
   wear_count: z.number(),
 });

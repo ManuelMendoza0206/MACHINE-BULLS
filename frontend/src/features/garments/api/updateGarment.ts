@@ -1,4 +1,4 @@
-import { apiRequest } from '@/lib/api/client';
+import { apiRequest, apiRequestBlob } from '@/lib/api/client';
 import {
   GarmentSummarySchema,
   type GarmentPosition,
@@ -11,6 +11,15 @@ export interface GarmentUpdatePayload {
   subcategory?: string;
   pattern?: string;
   processed_image_base64?: string;
+}
+
+export function fetchGarmentCutout(garmentId: string, signal?: AbortSignal): Promise<Blob> {
+  return apiRequestBlob({
+    path: `/api/v1/garments/${encodeURIComponent(garmentId)}/cutout`,
+    method: 'GET',
+    timeoutMs: 15_000,
+    signal,
+  });
 }
 
 export function updateGarment(

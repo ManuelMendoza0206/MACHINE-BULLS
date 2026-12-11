@@ -18,6 +18,7 @@ from domain.models import (
     Garment,
     GarmentOwnership,
     Outfit,
+    OutfitGarment,
     OutfitPlan,
     OutfitUsageLog,
     User,
@@ -39,6 +40,33 @@ router = APIRouter(prefix="/api/v1/planner", tags=["planner"])
 
 SessionDep = Annotated[Session, Depends(get_session)]
 UserDep = Annotated[User, Depends(get_current_user)]
+
+
+def _load_owned_garments(
+    session: Session,
+    user_id: str,
+    garment_ids: list[str],
+    *,
+    require_all_exist: bool = True,
+) -> list[Garment]:
+    """Carga prendas preservando orden y verifica pertenencia al usuario."""
+    unique_ids = list(dict.fromkeys(garment_ids))
+    if not unique_ids:
+        return []
+    garments = session.query(Garment).filter(Garment.id.in_(unique_ids)).all()
+    if require_all_exist and len(garments) != len(unique_ids):
+        raise HTTPException(status_code=400, detail="una o más prendas especificadas no existen")
+    owned_ids = {
+        row.garment_id
+        for row in session.query(GarmentOwnership).filter(GarmentOwnership.user_id == user_id)
+    }
+    owned_ids.update(g.id for g in garments if g.owner_id == user_id)
+    if any(g.id not in owned_ids for g in garments) or (
+        require_all_exist and not set(unique_ids).issubset(owned_ids)
+    ):
+        raise HTTPException(status_code=403, detail="una o más prendas no pertenecen al usuario")
+    by_id = {g.id: g for g in garments}
+    return [by_id[gid] for gid in unique_ids if gid in by_id]
 
 
 def _plan_a_response(plan: OutfitPlan) -> OutfitPlanResponse:
@@ -105,17 +133,7 @@ def create_plan(
         if outfit.user_id != user.id:
             raise HTTPException(status_code=403, detail="no autorizado para asociar este outfit")
 
-    # Verificar que las prendas existan
-    garments = session.query(Garment).filter(Garment.id.in_(payload.garment_ids)).all()
-    if len(garments) != len(set(payload.garment_ids)):
-        raise HTTPException(status_code=400, detail="una o más prendas especificadas no existen")
-    owned_ids = {
-        row.garment_id
-        for row in session.query(GarmentOwnership).filter(GarmentOwnership.user_id == user.id)
-    }
-    owned_ids.update(g.id for g in garments if g.owner_id == user.id)
-    if not set(payload.garment_ids).issubset(owned_ids):
-        raise HTTPException(status_code=403, detail="una o más prendas no pertenecen al usuario")
+    _load_owned_garments(session, user.id, payload.garment_ids, require_all_exist=True)
 
     plan = OutfitPlan(
         id=new_uuid(),
@@ -156,6 +174,40 @@ def confirm_plan_usage(
     plan.status = OutfitPlanStatus.COMPLETED.value
     plan.updated_at = datetime.now(UTC)
 
+    plan_garments = _load_owned_garments(
+        session,
+        user.id,
+        list(plan.garment_ids or []),
+        require_all_exist=False,
+    )
+
+    if not plan.outfit_id and plan_garments:
+        first_aes = (
+            plan_garments[0].top_aesthetics[0].get("aesthetic")
+            if plan_garments[0].top_aesthetics
+            else None
+        )
+        synthetic_outfit = Outfit(
+            id=new_uuid(),
+            user_id=user.id,
+            aesthetic=str(first_aes or "casual"),
+            occasion=plan.occasion,
+            chromatic_score=0.8,
+            embedding_score=0.5,
+        )
+        session.add(synthetic_outfit)
+        session.flush()
+        for idx, prenda in enumerate(plan_garments):
+            session.add(
+                OutfitGarment(
+                    outfit_id=synthetic_outfit.id,
+                    garment_id=prenda.id,
+                    position=prenda.position or "top",
+                    layer_index=idx,
+                )
+            )
+        plan.outfit_id = synthetic_outfit.id
+
     usage_logged = False
     # Registrar en OutfitUsageLog si hay outfit_id
     if plan.outfit_id:
@@ -178,20 +230,13 @@ def confirm_plan_usage(
             session.add(log)
             usage_logged = True
 
-    # Traslado opcional a lavandería
+    # Traslado opcional a lavandería (nunca mutar estado global de prendas cápsula compartidas)
     laundry_updated: list[str] = []
-    if send_to_laundry and plan.garment_ids:
-        prendas = session.query(Garment).filter(Garment.id.in_(plan.garment_ids)).all()
-        owned_ids = {
-            row.garment_id
-            for row in session.query(GarmentOwnership).filter(GarmentOwnership.user_id == user.id)
-        }
-        owned_ids.update(g.id for g in prendas if g.owner_id == user.id)
-        if any(g.id not in owned_ids for g in prendas):
-            raise HTTPException(status_code=403, detail="el plan contiene prendas que no pertenecen al usuario")
-        for p in prendas:
-            p.status = GarmentStatus.LAUNDRY.value
-            laundry_updated.append(p.id)
+    if send_to_laundry and plan_garments:
+        for p in plan_garments:
+            if p.owner_id == user.id:
+                p.status = GarmentStatus.LAUNDRY.value
+                laundry_updated.append(p.id)
 
     session.commit()
     session.refresh(plan)

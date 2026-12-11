@@ -34,7 +34,8 @@ from domain.schemas import (
     StylistAdviceRequest,
     StylistAdviceResponse,
 )
-from services.auth import DEMO_USER_EMAIL, get_current_user
+from services.auth import get_current_user
+from services.outfit_cleanup import delete_outfit_with_dependents
 from services.recommender.engine import evaluate_manual_combo, recommend_outfits, remix_outfit
 from services.stylist import get_stylist_advice
 
@@ -75,6 +76,20 @@ def get_outfit(outfit_id: str, session: SessionDep, user: UserDep) -> OutfitOut:
     return _outfit_a_schema(session, outfit)
 
 
+@router.delete("/{outfit_id}")
+def delete_outfit(outfit_id: str, session: SessionDep, user: UserDep) -> dict:
+    """Elimina un outfit del usuario y desvincula historial VTON y agenda."""
+    outfit = session.get(Outfit, outfit_id)
+    if outfit is None:
+        raise HTTPException(status_code=404, detail="outfit no existe")
+    if outfit.user_id != user.id:
+        raise HTTPException(status_code=403, detail="no autorizado para eliminar este outfit")
+
+    delete_outfit_with_dependents(session, outfit)
+    session.commit()
+    return {"deleted": True, "id": outfit_id}
+
+
 @router.post("/{outfit_id}/feedback", response_model=OutfitFeedbackOut)
 def submit_feedback(
     outfit_id: str,
@@ -89,10 +104,7 @@ def submit_feedback(
     if outfit.user_id != user.id:
         raise HTTPException(status_code=403, detail="no autorizado para valorar este outfit")
 
-    if outfit.user_id != user.id and user.email != DEMO_USER_EMAIL:
-        raise HTTPException(status_code=403, detail="no autorizado para modificar este outfit")
-
-    target_user_id = user.id if user.id == outfit.user_id else outfit.user_id
+    target_user_id = user.id
     feedback = (
         session.query(OutfitFeedback)
         .filter(
@@ -177,7 +189,11 @@ def recommend(
     if not garment_ids:
         raise HTTPException(status_code=400, detail="el usuario no tiene prendas")
 
-    prendas = session.query(Garment).filter(Garment.id.in_(garment_ids)).all()
+    prendas = (
+        session.query(Garment)
+        .filter(Garment.id.in_(garment_ids), Garment.is_candidate.is_(False))
+        .all()
+    )
     dicts = [_a_dict(g) for g in prendas]
 
     # Cargar historial de feedback del usuario para personalizar recomendaciones
@@ -268,7 +284,11 @@ def remix(
     if not garment_ids:
         raise HTTPException(status_code=400, detail="el usuario no tiene prendas")
 
-    prendas = session.query(Garment).filter(Garment.id.in_(garment_ids)).all()
+    prendas = (
+        session.query(Garment)
+        .filter(Garment.id.in_(garment_ids), Garment.is_candidate.is_(False))
+        .all()
+    )
     dicts = [_a_dict(g) for g in prendas]
 
     user_feedbacks = (
@@ -357,11 +377,7 @@ def evaluate_manual_outfit(
         prenda = garments_by_id.get(gid)
         if prenda is None:
             raise HTTPException(status_code=404, detail=f"prenda {gid} no existe")
-        if (
-            prenda.owner_id is not None
-            and prenda.owner_id != user.id
-            and user.email != DEMO_USER_EMAIL
-        ):
+        if prenda.owner_id is not None and prenda.owner_id != user.id:
             raise HTTPException(status_code=403, detail="no autorizado para usar esta prenda")
 
     dicts = []
@@ -503,7 +519,7 @@ def get_outfit_stylist_advice(
     if outfit is None:
         raise HTTPException(status_code=404, detail="outfit no existe")
 
-    if outfit.user_id != user.id and user.email != DEMO_USER_EMAIL:
+    if outfit.user_id != user.id:
         raise HTTPException(status_code=403, detail="no autorizado para consultar este outfit")
 
     filas = (

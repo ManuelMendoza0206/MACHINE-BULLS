@@ -86,6 +86,7 @@ def test_evaluate_candidate_with_redundancy():
         assert resp.status_code == 200, resp.text
         data = resp.json()
         assert data["candidate_garment"]["category"] == "t-shirt"
+        assert data["candidate_garment"]["processed_image_url"].endswith(".png")
         assert data["redundancy"]["is_redundant"] is True
         assert data["redundancy"]["similar_garment_id"] == garment_existente.id
         assert data["redundancy"]["similarity"] >= 0.82

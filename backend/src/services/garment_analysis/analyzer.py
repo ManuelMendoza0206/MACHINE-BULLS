@@ -15,10 +15,13 @@ carga una sola vez por proceso (singleton) porque `from_pretrained` cuesta
 
 from __future__ import annotations
 
+import logging
 import threading
 from typing import Any
 
 from PIL import Image, ImageOps
+
+_logger = logging.getLogger(__name__)
 
 from domain.enums import CATEGORY_TO_POSITION, CLIP_CATEGORIES
 from ml.models.clip_classifier import ClipClassifier
@@ -109,10 +112,16 @@ def get_aesthetic_adapter() -> Any:
 
                 from ml.models.adapter import AestheticProjectionHead
 
-                repo_root = Path(__file__).resolve().parents[4]
-                ckpt1 = repo_root / "models" / "fashion_clip_adapter.pt"
-                ckpt2 = repo_root / "backend" / "models" / "fashion_clip_adapter.pt"
-                ckpt = ckpt1 if ckpt1.exists() else ckpt2
+                resolved = Path(__file__).resolve()
+                candidates = [resolved.parents[3] / "models" / "fashion_clip_adapter.pt"]
+                if len(resolved.parents) > 4:
+                    candidates.extend(
+                        [
+                            resolved.parents[4] / "models" / "fashion_clip_adapter.pt",
+                            resolved.parents[4] / "backend" / "models" / "fashion_clip_adapter.pt",
+                        ]
+                    )
+                ckpt = next((p for p in candidates if p.exists()), candidates[0])
                 if ckpt.exists():
                     try:
                         head = AestheticProjectionHead(
@@ -235,9 +244,17 @@ def classify_aesthetics(
     top_confidence = resultado[0]["confidence"] if resultado else 0.0
     if settings.resnet_fallback_enabled and top_confidence < threshold:
         from services.garment_analysis.resnet_fallback_classifier import (
+            ResNetFallbackClassifier,
             get_resnet_fallback_classifier,
         )
         fallback_clf = get_resnet_fallback_classifier()
+        if isinstance(fallback_clf, ResNetFallbackClassifier) and not fallback_clf.is_trained:
+            _logger.warning(
+                "Confianza CLIP baja (%.2f < %.2f), pero no hay checkpoint ResNet-50 configurado; se conserva CLIP.",
+                top_confidence,
+                threshold,
+            )
+            return resultado
         return fallback_clf.classify(image, top_n=top_n)
 
     return resultado

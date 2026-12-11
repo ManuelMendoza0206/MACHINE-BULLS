@@ -69,7 +69,7 @@ export function WardrobeAnalyticsCard(): JSX.Element {
           </div>
           <Progress value={analytics.utilization_rate} className="h-2 rounded-full" />
           <p className="text-[10px] text-muted-foreground">
-            Porcentaje de tu guardarropa registrado al menos una vez
+            Porcentaje de tu ropa que usaste al menos una vez
           </p>
         </div>
 
@@ -144,7 +144,7 @@ export function WardrobeAnalyticsCard(): JSX.Element {
               ))}
             </div>
             <p className="text-[10px] text-muted-foreground">
-              Considera probarlas en nuevas combinaciones o donarlas si no las usas.
+              Puedes probarlas en un conjunto nuevo o hacer limpieza si no las usas.
             </p>
           </div>
         )}

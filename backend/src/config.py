@@ -109,6 +109,7 @@ class Settings:
     azure_openai_deployment_name: str | None = None
     azure_openai_api_version: str = "2024-12-01-preview"
     azure_openai_timeout_s: float = 20.0
+    azure_private_container_name: str = "styleme-private"
 
     @property
     def media_url_base(self) -> str:
@@ -152,6 +153,7 @@ def load_settings() -> Settings:
         azure_storage_connection_string=os.environ.get("AZURE_STORAGE_CONNECTION_STRING") or None,
         azure_storage_container_name=os.environ.get("AZURE_STORAGE_CONTAINER_NAME", "styleme"),
         azure_storage_public_url_base=os.environ.get("AZURE_STORAGE_PUBLIC_URL_BASE") or None,
+        azure_private_container_name=os.environ.get("AZURE_PRIVATE_CONTAINER_NAME", "styleme-private"),
         supabase_jwt_secret=os.environ.get("SUPABASE_JWT_SECRET") or None,
         supabase_url=os.environ.get("SUPABASE_URL") or None,
         environment=environment,

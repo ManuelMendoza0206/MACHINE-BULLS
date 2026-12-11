@@ -7,11 +7,11 @@ import { AppShell } from '@/components/shell/AppShell';
 
 export const metadata: Metadata = {
   title: {
-    default: 'StyleMe — prueba tu armario',
+    default: 'StyleMe, prueba tu armario',
     template: '%s · StyleMe',
   },
   description:
-    'Organiza tus prendas, descubre combinaciones con buen estilo y pruébatelas directamente sobre tu foto.',
+    'Organiza tu ropa, arma combinaciones reales con lo que tienes y pruébatelas sobre tu foto.',
 };
 
 export const viewport: Viewport = {

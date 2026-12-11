@@ -101,7 +101,7 @@ function StylistAdviceDialog({
             </div>
             <div>
               <h3 id="stylist-modal-title" className="text-base font-bold text-foreground">
-                Asesor de Moda Virtual
+                Consejos de estilo
               </h3>
               <p className="text-xs text-muted-foreground capitalize">Conjunto {aestheticLabel}</p>
             </div>

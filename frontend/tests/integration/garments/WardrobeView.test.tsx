@@ -1,6 +1,8 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { http, HttpResponse } from 'msw';
 import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { server } from '../../fixtures/msw/server';
 import { renderWithProviders } from '../../utils/renderWithProviders';
 import { WardrobeView } from '@/features/garments/components/WardrobeView';
 import { usePhotoConsentStore } from '@/stores/photoConsentStore';
@@ -52,5 +54,32 @@ describe('WardrobeView', () => {
     await userEvent.click(screen.getByRole('button', { name: /eliminar shirt/i }));
     expect(confirmSpy).toHaveBeenCalled();
     confirmSpy.mockRestore();
+  });
+
+  it('hides status toggle for adopted capsule items (is_editable=false) while keeping delete', async () => {
+    server.use(
+      http.get('*/api/v1/garments', () =>
+        HttpResponse.json({
+          garments: [
+            {
+              id: 'd1a1a1a1-1111-4111-8111-111111111111',
+              processed_image_url: 'https://cdn.example.com/capsule.png',
+              category: 'jacket',
+              dominant_aesthetic: 'minimalist',
+              position: 'outerwear',
+              status: 'AVAILABLE',
+              is_editable: false,
+            },
+          ],
+        })
+      )
+    );
+
+    renderWithProviders(<WardrobeView />);
+    await userEvent.click(screen.getByRole('button', { name: /mi armario/i }));
+
+    expect(await screen.findByText('jacket')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /lavar|limpia/i })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /eliminar jacket/i })).toBeInTheDocument();
   });
 });
