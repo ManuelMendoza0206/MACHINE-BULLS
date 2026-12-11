@@ -102,7 +102,10 @@ services:
     environment:
       DATABASE_URL: ${DATABASE_URL:-postgresql+psycopg://styleme:styleme_mvp@db:5432/styleme}
       DB_MODE: ${DB_MODE:-local}
-    command: ["python", "/app/scripts/apply_migrations.py"]
+      MEDIA_DIR: /app/media
+    volumes:
+      - styleme-media:/app/media
+    command: ["sh", "-c", "python /app/scripts/apply_migrations.py && python /app/scripts/seed_capsule_catalog.py --refresh"]
     depends_on:
       db:
         condition: service_healthy

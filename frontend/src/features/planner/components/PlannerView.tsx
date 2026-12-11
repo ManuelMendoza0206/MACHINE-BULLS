@@ -39,14 +39,19 @@ function formatDateHeading(dateStr: string): string {
   });
 }
 
+function formatLocalIsoDate(d: Date): string {
+  const year = d.getFullYear();
+  const month = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+}
+
 function getNext7Days(): string[] {
   const dates: string[] = [];
   const today = new Date();
   for (let i = 0; i < 7; i++) {
-    const d = new Date(today);
-    d.setDate(today.getDate() + i);
-    const datePart = d.toISOString().split('T')[0] ?? '';
-    dates.push(datePart);
+    const d = new Date(today.getFullYear(), today.getMonth(), today.getDate() + i);
+    dates.push(formatLocalIsoDate(d));
   }
   return dates;
 }

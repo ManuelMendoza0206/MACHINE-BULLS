@@ -48,6 +48,7 @@ from services.garment_analysis.background_remover import (
 )
 from services.garment_analysis.color_extraction import dominant_colors
 from services.image_upload import read_validated_image
+from services.outfit_cleanup import cleanup_owned_garment_references
 
 __all__ = ["DEMO_USER_EMAIL", "get_current_user", "get_demo_user", "router"]
 
@@ -295,10 +296,16 @@ def delete_garment(
     if garment.owner_id != user.id:
         raise HTTPException(status_code=403, detail="no tienes permiso para eliminar esta prenda")
 
-    session.query(OutfitGarment).filter(OutfitGarment.garment_id == garment_id).delete()
-    session.query(GarmentOwnership).filter(GarmentOwnership.garment_id == garment_id).delete()
+    orig_path = garment.image_path
+    proc_path = garment.processed_image_path
+    cleanup_owned_garment_references(session, user.id, garment_id)
     session.delete(garment)
     session.commit()
+
+    if orig_path:
+        storage.delete_file(orig_path)
+    if proc_path and proc_path != orig_path:
+        storage.delete_file(proc_path)
     return {"deleted": True, "id": garment_id}
 
 

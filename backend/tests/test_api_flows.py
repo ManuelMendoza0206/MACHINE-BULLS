@@ -241,11 +241,48 @@ def test_patch_y_delete_garment_propio_y_capsula(client: Any) -> None:
     # Pero ya no aparece en /api/v1/garments del usuario
     assert all(g["id"] != cap_id for g in client.get("/api/v1/garments").json()["garments"])
 
-    # Eliminar prenda propia la borra definitivamente
+    # Preparar outfit y plan manual apuntando a la prenda antes de borrarla
+    session = SessionLocal()
+    try:
+        from datetime import date
+
+        from domain.models import Outfit, OutfitGarment, OutfitPlan
+
+        demo = get_demo_user(session)
+        orphan_outfit = Outfit(id=new_uuid(), user_id=demo.id, aesthetic="casual")
+        session.add(orphan_outfit)
+        session.flush()
+        session.add(OutfitGarment(outfit_id=orphan_outfit.id, garment_id=gid, position="top", layer_index=0))
+        plan = OutfitPlan(
+            id=new_uuid(),
+            user_id=demo.id,
+            outfit_id=orphan_outfit.id,
+            garment_ids=[gid],
+            planned_date=date(2026, 12, 11),
+            status="PLANNED",
+        )
+        session.add(plan)
+        session.commit()
+        orphan_outfit_id = orphan_outfit.id
+        plan_id = plan.id
+    finally:
+        session.close()
+
+    # Eliminar prenda propia la borra definitivamente y limpia outfits vacios / planes
     r_del_own = client.delete(f"/api/v1/garments/{gid}")
     assert r_del_own.status_code == 200
     assert all(g["id"] != gid for g in client.get("/api/v1/garments").json()["garments"])
     assert client.patch(f"/api/v1/garments/{gid}", json={"category": "x"}).status_code == 404
+    assert client.get(f"/api/v1/outfits/{orphan_outfit_id}").status_code == 404
+
+    session = SessionLocal()
+    try:
+        updated_plan = session.get(OutfitPlan, plan_id)
+        assert updated_plan is not None
+        assert updated_plan.outfit_id is None
+        assert updated_plan.garment_ids == []
+    finally:
+        session.close()
 
 
 def test_adopt_es_idempotente_con_409(client: Any) -> None:

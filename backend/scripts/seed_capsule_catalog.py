@@ -13,6 +13,7 @@ import os
 import random
 import sys
 from pathlib import Path
+from typing import Any
 from uuid import uuid4
 
 # Añadir src al path para ejecución directa
@@ -202,10 +203,21 @@ def _upload_capsule_assets(rows: list[dict]) -> int:
     return uploaded
 
 
-def _insert_rows(session: Session, rows: list[dict]) -> int:
+def _needs_refresh(garment: Any) -> bool:
+    emb = getattr(garment, "embedding", None)
+    if not isinstance(emb, list) or len(emb) != EMBEDDING_DIM:
+        return True
+    colors = getattr(garment, "dominant_colors", None) or []
+    if not colors or not isinstance(colors[0], dict):
+        return True
+    return any(k not in colors[0] for k in ("h", "s", "v", "mass"))
+
+
+def _insert_rows(session: Session, rows: list[dict], *, refresh_stale: bool = False) -> int:
     from domain.models import Garment
 
     inserted = 0
+    refreshed = 0
     for r in rows:
         exists = (
             session.query(Garment)
@@ -229,22 +241,32 @@ def _insert_rows(session: Session, rows: list[dict]) -> int:
             )
             session.add(garment)
             inserted += 1
+        elif refresh_stale and _needs_refresh(exists):
+            exists.dominant_colors = r["dominant_colors"]
+            exists.top_aesthetics = r["top_aesthetics"]
+            exists.embedding = r["embedding"]
+            refreshed += 1
 
     session.commit()
     print(
-        f"[OK] Seed cápsula completado: {inserted} prendas insertadas "
+        f"[OK] Seed cápsula completado: {inserted} prendas insertadas, {refreshed} actualizadas "
         f"con cobertura verificada ({len(POSITIONS)}x{len(AESTHETICS)})."
     )
     return inserted
 
 
-def run(database_url: str | None = None, session: Session | None = None, upload_assets: bool = False) -> int:
+def run(
+    database_url: str | None = None,
+    session: Session | None = None,
+    upload_assets: bool = False,
+    refresh_stale: bool = False,
+) -> int:
     """Ejecuta el seed en la base de datos con verificación previa de cobertura."""
     rows = build_seed_rows()
     verify_coverage(rows)
 
     if session is not None:
-        return _insert_rows(session, rows)
+        return _insert_rows(session, rows, refresh_stale=refresh_stale)
 
     if upload_assets:
         uploaded = _upload_capsule_assets(rows)
@@ -253,12 +275,13 @@ def run(database_url: str | None = None, session: Session | None = None, upload_
     from db.session import SessionLocal
 
     with SessionLocal() as db_session:
-        return _insert_rows(db_session, rows)
+        return _insert_rows(db_session, rows, refresh_stale=refresh_stale)
 
 
 def main() -> int:
+    refresh = "--refresh" in sys.argv[1:]
     try:
-        run(os.getenv("DATABASE_URL"), upload_assets=True)
+        run(os.getenv("DATABASE_URL"), upload_assets=True, refresh_stale=refresh)
     except SeedCoverageError as exc:
         print(f"[ERR] Seed abortado por falta de cobertura: {exc}", file=sys.stderr)
         return 1

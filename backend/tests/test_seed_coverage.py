@@ -109,3 +109,35 @@ def test_seed_rows_are_compatible_with_recommender_and_schema() -> None:
     assert len(outfits) >= 1
     assert all(0.0 <= o["chromatic_score"] <= 1.0 for o in outfits)
     assert all("old" in o["aesthetic"].lower() for o in outfits)
+
+
+def test_seed_refresh_upgrades_legacy_512d_rows_preserving_ids() -> None:
+    """refresh_stale=True actualiza embeddings 512-D y colores legacy sin cambiar UUIDs."""
+    rows = build_seed_rows(seed=42)
+    target = rows[0]
+
+    engine = create_engine("sqlite:///:memory:", future=True)
+    Base.metadata.create_all(bind=engine)
+    with Session(engine) as session:
+        legacy = Garment(
+            id="legacy-fixed-id",
+            owner_id=None,
+            category=target["category"],
+            position=target["position"],
+            image_path=target["image_path"],
+            processed_image_path=target["processed_image_path"],
+            dominant_colors=[{"hex": "#111111"}],
+            top_aesthetics=[{"aesthetic": "Old Money", "confidence": 0.9}],
+            embedding=[0.01] * 512,
+        )
+        session.add(legacy)
+        session.commit()
+
+        inserted = run(session=session, refresh_stale=True)
+        assert inserted == 49
+
+        refreshed = session.get(Garment, "legacy-fixed-id")
+        assert refreshed is not None
+        assert len(refreshed.embedding) == 128
+        assert "h" in refreshed.dominant_colors[0]
+        assert "mass" in refreshed.dominant_colors[0]

@@ -112,10 +112,16 @@ def get_aesthetic_adapter() -> Any:
 
                 from ml.models.adapter import AestheticProjectionHead
 
-                repo_root = Path(__file__).resolve().parents[4]
-                ckpt1 = repo_root / "models" / "fashion_clip_adapter.pt"
-                ckpt2 = repo_root / "backend" / "models" / "fashion_clip_adapter.pt"
-                ckpt = ckpt1 if ckpt1.exists() else ckpt2
+                resolved = Path(__file__).resolve()
+                candidates = [resolved.parents[3] / "models" / "fashion_clip_adapter.pt"]
+                if len(resolved.parents) > 4:
+                    candidates.extend(
+                        [
+                            resolved.parents[4] / "models" / "fashion_clip_adapter.pt",
+                            resolved.parents[4] / "backend" / "models" / "fashion_clip_adapter.pt",
+                        ]
+                    )
+                ckpt = next((p for p in candidates if p.exists()), candidates[0])
                 if ckpt.exists():
                     try:
                         head = AestheticProjectionHead(

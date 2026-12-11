@@ -16,10 +16,8 @@ from domain.models import (
     Outfit,
     OutfitFeedback,
     OutfitGarment,
-    OutfitPlan,
     OutfitUsageLog,
     User,
-    VtonJob,
     new_uuid,
 )
 from domain.schemas import (
@@ -37,6 +35,7 @@ from domain.schemas import (
     StylistAdviceResponse,
 )
 from services.auth import get_current_user
+from services.outfit_cleanup import delete_outfit_with_dependents
 from services.recommender.engine import evaluate_manual_combo, recommend_outfits, remix_outfit
 from services.stylist import get_stylist_advice
 
@@ -86,11 +85,7 @@ def delete_outfit(outfit_id: str, session: SessionDep, user: UserDep) -> dict:
     if outfit.user_id != user.id:
         raise HTTPException(status_code=403, detail="no autorizado para eliminar este outfit")
 
-    session.query(VtonJob).filter(VtonJob.outfit_id == outfit_id).update({VtonJob.outfit_id: None})
-    session.query(OutfitPlan).filter(OutfitPlan.outfit_id == outfit_id).update({OutfitPlan.outfit_id: None})
-    session.query(OutfitFeedback).filter(OutfitFeedback.outfit_id == outfit_id).delete()
-    session.query(OutfitUsageLog).filter(OutfitUsageLog.outfit_id == outfit_id).delete()
-    session.delete(outfit)
+    delete_outfit_with_dependents(session, outfit)
     session.commit()
     return {"deleted": True, "id": outfit_id}
 
