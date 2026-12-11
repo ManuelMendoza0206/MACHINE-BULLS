@@ -314,6 +314,36 @@ def test_get_outfit_inexistente_da_404(client: Any) -> None:
     assert client.get("/api/v1/outfits/no-existe").status_code == 404
 
 
+def test_delete_outfit_borra_outfit_y_preserva_vton_job(client: Any, demo_user_id: str) -> None:
+    """DELETE /outfits/{id} elimina el outfit y preserva el historial VTON desvinculando outfit_id."""
+    _upload(client, nombre="remera")
+    _upload(client, nombre="pantalon", color=(200, 30, 30))
+    r = client.post("/api/v1/outfits/recommend", json={"user_id": demo_user_id})
+    outfit_id = r.json()["outfits"][0]["outfit_id"]
+
+    # Registrar feedback y job VTON asociado
+    fb = client.post(f"/api/v1/outfits/{outfit_id}/feedback", json={"rating": 1})
+    assert fb.status_code == 200
+    nombre, buf = _jpg_bytes(color=(200, 180, 160), nombre="persona")
+    rv = client.post(
+        "/api/v1/vton/try-on",
+        data={"outfit_id": outfit_id},
+        files={"user_image": (nombre, buf, "image/jpeg")},
+    )
+    assert rv.status_code == 200
+    job_id = rv.json()["job_id"]
+    _esperar_job_terminal(client, job_id)
+
+    del_res = client.delete(f"/api/v1/outfits/{outfit_id}")
+    assert del_res.status_code == 200, del_res.text
+    assert del_res.json() == {"deleted": True, "id": outfit_id}
+
+    assert client.get(f"/api/v1/outfits/{outfit_id}").status_code == 404
+    assert client.delete(f"/api/v1/outfits/{outfit_id}").status_code == 404
+    # El job VTON sigue accesible tras borrar el outfit
+    assert client.get(f"/api/v1/vton/status/{job_id}").status_code == 200
+
+
 def test_vton_flujo_completo_mock(client: Any, demo_user_id: str) -> None:
     """Try-on (mock provider) -> polling hasta completed con result_url."""
     _upload(client, nombre="remera")  # azul -> top

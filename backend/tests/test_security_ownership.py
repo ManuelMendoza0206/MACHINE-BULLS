@@ -53,3 +53,10 @@ def test_user_cannot_adopt_foreign_candidate(client: Any) -> None:
 def test_recommend_rejects_client_supplied_other_user_id(client: Any, demo_user_id: str) -> None:
     response = client.post("/api/v1/outfits/recommend", json={"user_id": "another-user"})
     assert response.status_code == 403
+
+
+def test_user_cannot_delete_advise_or_evaluate_foreign_resources(client: Any) -> None:
+    garment_id, outfit_id, _job_id = _foreign_resources()
+    assert client.delete(f"/api/v1/outfits/{outfit_id}").status_code == 403
+    assert client.post(f"/api/v1/outfits/{outfit_id}/stylist-advice", json={}).status_code == 403
+    assert client.post("/api/v1/outfits/evaluate-manual", json={"garment_ids": [garment_id]}).status_code == 403

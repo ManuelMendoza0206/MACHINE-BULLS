@@ -28,8 +28,10 @@ import {
   LocateFixed,
 } from 'lucide-react';
 import { useMe } from '@/features/auth/hooks/useMe';
+import { useAuth } from '@/features/auth/hooks/useAuth';
 import { listCapsuleGarments } from '@/features/garments/api/listCapsuleGarments';
 import { listGarments } from '@/features/garments/api/listGarments';
+import { deleteOutfit } from '@/features/outfits/api/deleteOutfit';
 import { recommendOutfits } from '@/features/outfits/api/recommendOutfits';
 import { remixOutfit } from '@/features/outfits/api/remixOutfit';
 import { submitOutfitFeedback } from '@/features/outfits/api/submitOutfitFeedback';
@@ -37,6 +39,7 @@ import { wearOutfit } from '@/features/outfits/api/wearOutfit';
 import { ManualOutfitBuilderModal } from '@/features/outfits/components/ManualOutfitBuilderModal';
 import { StylistAdviceModal } from '@/features/outfits/components/StylistAdviceModal';
 import { createOutfitPlan } from '@/features/planner/api/plannerApi';
+import { getDefaultAesthetic } from '@/features/profile/lib/profilePreferences';
 import { fetchCurrentWeather } from '@/features/shopping/api/fetchCurrentWeather';
 import { mapStatusToUserMessage } from '@/lib/api/mapStatusToUserMessage';
 import { ApiError } from '@/lib/errors';
@@ -349,15 +352,21 @@ function OutfitCard({
 export function OutfitsView(): JSX.Element {
   const router = useRouter();
   const searchParams = useSearchParams();
+  const { user: authUser } = useAuth();
   const { data: me, isLoading: meLoading, error: meError } = useMe();
   const userId = me?.user_id;
+  const [ignoreProfileAesthetic, setIgnoreProfileAesthetic] = useState(false);
 
   // Regla de prevalencia (86e301dru): query params de la URL tienen prioridad estricta sobre la preferencia guardada
   const queryAesthetic =
     typeof searchParams?.get === 'function'
       ? searchParams.get('aesthetic') || searchParams.get('target_aesthetic') || null
       : null;
-  const targetAesthetic = queryAesthetic ?? undefined;
+  const profileAesthetic = !ignoreProfileAesthetic
+    ? ((userId ? getDefaultAesthetic(userId) : null) ??
+      (authUser?.id ? getDefaultAesthetic(authUser.id) : null))
+    : null;
+  const targetAesthetic = queryAesthetic ?? profileAesthetic ?? undefined;
 
   const [dismissed, setDismissed] = useState<string[]>(() => getStoredDismissed(userId));
   const [feedbackMap, setFeedbackMap] = useState<Record<string, 'like' | 'dislike'>>(() =>
@@ -471,6 +480,9 @@ export function OutfitsView(): JSX.Element {
           // ignore storage error
         }
         return next;
+      });
+      void deleteOutfit(id).catch(() => {
+        // Optimista en UI; si la sesión o el ID es efímero, el estado local lo mantiene oculto
       });
     },
     [userId]
@@ -806,15 +818,25 @@ export function OutfitsView(): JSX.Element {
             {activeOutfits.length}{' '}
             {activeOutfits.length === 1 ? 'combinación para ti' : 'combinaciones para ti'}
           </p>
-          {queryAesthetic && (
+          {(queryAesthetic || profileAesthetic) && (
             <Badge
               variant="outline"
               className="ml-2 border-accent/40 bg-accent/10 text-accent font-mono text-xs px-2.5 py-0.5 inline-flex items-center gap-1.5"
             >
-              <span>Filtro: {queryAesthetic.replace(/_/g, ' ')}</span>
+              <span>
+                {queryAesthetic
+                  ? `Filtro: ${queryAesthetic.replace(/_/g, ' ')}`
+                  : `Preferencia: ${profileAesthetic?.replace(/_/g, ' ')}`}
+              </span>
               <button
                 type="button"
-                onClick={() => router.push('/outfits')}
+                onClick={() => {
+                  if (queryAesthetic) {
+                    router.push('/outfits');
+                  } else {
+                    setIgnoreProfileAesthetic(true);
+                  }
+                }}
                 className="hover:text-destructive transition-colors ml-1"
                 aria-label="Quitar filtro de estética"
               >

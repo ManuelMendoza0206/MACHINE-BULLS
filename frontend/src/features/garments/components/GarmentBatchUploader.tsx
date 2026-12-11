@@ -62,6 +62,8 @@ export function GarmentBatchUploader(): JSX.Element {
 
   const handleConfirmed = (_garment: GarmentUploadResponse): void => {
     void queryClient.invalidateQueries({ queryKey: ['garments-list'] });
+    void queryClient.invalidateQueries({ queryKey: ['garments'] });
+    void queryClient.invalidateQueries({ queryKey: ['capsule'] });
     void queryClient.invalidateQueries({ queryKey: ['wardrobe', 'analytics'] });
   };
 

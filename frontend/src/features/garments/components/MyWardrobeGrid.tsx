@@ -47,6 +47,9 @@ export function MyWardrobeGrid({ onGoUpload }: { onGoUpload?: () => void }): JSX
       await updateGarmentStatus(garmentId, nextStatus);
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ['garments-list'] }),
+        queryClient.invalidateQueries({ queryKey: ['garments'] }),
+        queryClient.invalidateQueries({ queryKey: ['capsule'] }),
+        queryClient.invalidateQueries({ queryKey: ['capsule-catalog'] }),
         queryClient.invalidateQueries({ queryKey: ['wardrobe', 'analytics'] }),
       ]);
     } catch (err) {
@@ -66,6 +69,9 @@ export function MyWardrobeGrid({ onGoUpload }: { onGoUpload?: () => void }): JSX
       await deleteGarment(garmentId);
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ['garments-list'] }),
+        queryClient.invalidateQueries({ queryKey: ['garments'] }),
+        queryClient.invalidateQueries({ queryKey: ['capsule'] }),
+        queryClient.invalidateQueries({ queryKey: ['capsule-catalog'] }),
         queryClient.invalidateQueries({ queryKey: ['wardrobe', 'analytics'] }),
       ]);
     } catch (err) {

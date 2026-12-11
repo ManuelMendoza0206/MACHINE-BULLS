@@ -76,6 +76,13 @@ export const handlers = [
     })
   ),
 
+  http.delete('*/api/v1/outfits/:id', ({ params }) =>
+    HttpResponse.json({
+      deleted: true,
+      id: String(params['id'] ?? 'o-1'),
+    })
+  ),
+
   http.post('*/api/v1/outfits/:id/stylist-advice', ({ params }) =>
     HttpResponse.json({
       outfit_id: String(params['id'] ?? 'o-1'),
