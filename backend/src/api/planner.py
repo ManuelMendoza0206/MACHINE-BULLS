@@ -230,12 +230,13 @@ def confirm_plan_usage(
             session.add(log)
             usage_logged = True
 
-    # Traslado opcional a lavandería
+    # Traslado opcional a lavandería (nunca mutar estado global de prendas cápsula compartidas)
     laundry_updated: list[str] = []
     if send_to_laundry and plan_garments:
         for p in plan_garments:
-            p.status = GarmentStatus.LAUNDRY.value
-            laundry_updated.append(p.id)
+            if p.owner_id == user.id:
+                p.status = GarmentStatus.LAUNDRY.value
+                laundry_updated.append(p.id)
 
     session.commit()
     session.refresh(plan)

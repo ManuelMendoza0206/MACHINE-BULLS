@@ -160,6 +160,7 @@ describe('OutfitsView', () => {
   });
 
   it('prioriza el query param ?aesthetic sobre la preferencia del perfil y permite removerlo', async () => {
+    setDefaultAesthetic(ME_UUID, 'old_money');
     mockSearchParams = new URLSearchParams('aesthetic=formal');
     let capturedBody: Record<string, unknown> | null = null;
 

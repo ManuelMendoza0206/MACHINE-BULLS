@@ -64,6 +64,7 @@ export function GarmentBatchUploader(): JSX.Element {
     void queryClient.invalidateQueries({ queryKey: ['garments-list'] });
     void queryClient.invalidateQueries({ queryKey: ['garments'] });
     void queryClient.invalidateQueries({ queryKey: ['capsule'] });
+    void queryClient.invalidateQueries({ queryKey: ['capsule-catalog'] });
     void queryClient.invalidateQueries({ queryKey: ['wardrobe', 'analytics'] });
   };
 

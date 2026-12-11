@@ -488,15 +488,6 @@ export function OutfitsView(): JSX.Element {
     [userId]
   );
 
-  const resetDismissed = useCallback(() => {
-    setDismissed([]);
-    try {
-      window.localStorage.removeItem(getDismissedKey(userId));
-    } catch {
-      // ignore storage error
-    }
-  }, [userId]);
-
   const capsule = useQuery({
     queryKey: ['capsule'],
     queryFn: ({ signal }) => listCapsuleGarments(signal),
@@ -533,6 +524,17 @@ export function OutfitsView(): JSX.Element {
     staleTime: Infinity,
     refetchOnWindowFocus: false,
   });
+
+  const { refetch: refetchRecommend } = recommend;
+  const resetDismissed = useCallback(() => {
+    setDismissed([]);
+    try {
+      window.localStorage.removeItem(getDismissedKey(userId));
+    } catch {
+      // ignore storage error
+    }
+    void refetchRecommend();
+  }, [userId, refetchRecommend]);
 
   const images = new Map<string, GarmentSummary>();
   for (const g of capsule.data?.garments ?? []) {

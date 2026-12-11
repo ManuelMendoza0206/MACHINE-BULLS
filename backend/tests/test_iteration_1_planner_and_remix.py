@@ -444,3 +444,59 @@ def test_confirm_manual_plan_without_outfit_id_logs_usage_for_analytics() -> Non
     assert analytics["utilization_rate"] > 0
     worn_ids = {item["id"] for item in analytics["most_worn_garments"]}
     assert {top_id, bottom_id} <= worn_ids
+
+
+def test_confirm_plan_laundry_skips_shared_capsule_garment() -> None:
+    """confirm_plan_usage con send_to_laundry=True no muta prendas cápsula globales (owner_id=None)."""
+    session = SessionLocal()
+    try:
+        user = get_demo_user(session)
+        g_top, _g_bottom, _g_shoes = _seed_test_garments(session, user.id)
+        shared_cap = Garment(
+            id=new_uuid(),
+            owner_id=None,
+            category="pants",
+            position="bottom",
+            image_path="capsule/shared.png",
+            processed_image_path="capsule/shared.png",
+            dominant_colors=[{"hex": "#111111", "h": 0, "s": 0, "v": 7, "mass": 1.0}],
+            top_aesthetics=[{"aesthetic": "casual", "confidence": 0.9}],
+            status=GarmentStatus.AVAILABLE.value,
+        )
+        session.add(shared_cap)
+        session.flush()
+        session.add(
+            GarmentOwnership(
+                id=new_uuid(),
+                user_id=user.id,
+                garment_id=shared_cap.id,
+                source=OwnershipSource.CAPSULE.value,
+            )
+        )
+        session.commit()
+        top_id, cap_id, user_id = g_top.id, shared_cap.id, user.id
+    finally:
+        session.close()
+
+    plan_resp = client.post(
+        "/api/v1/planner",
+        json={
+            "user_id": user_id,
+            "planned_date": "2026-12-02",
+            "garment_ids": [top_id, cap_id],
+        },
+    )
+    assert plan_resp.status_code == 201
+    confirm_resp = client.patch(
+        f"/api/v1/planner/{plan_resp.json()['id']}/confirm?send_to_laundry=true"
+    )
+    assert confirm_resp.status_code == 200
+    body = confirm_resp.json()
+    assert top_id in body["garments_marked_laundry"]
+    assert cap_id not in body["garments_marked_laundry"]
+
+    session = SessionLocal()
+    try:
+        assert session.get(Garment, cap_id).status == GarmentStatus.AVAILABLE.value
+    finally:
+        session.close()
