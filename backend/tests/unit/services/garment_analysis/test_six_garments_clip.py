@@ -141,21 +141,31 @@ def test_recommender_ancla_dress_y_bag_y_remix_dress() -> None:
 
 @pytest.mark.unit
 def test_analyzer_loads_adapter_from_app_models_dir(monkeypatch: pytest.MonkeyPatch, tmp_path) -> None:
-    """Verifica que get_aesthetic_adapter encuentre models/ dentro de backend/ o /app/ en Docker."""
-    from pathlib import Path
+    """Verifica que get_aesthetic_adapter encuentre models/ dentro de backend/ o /app/ en Docker.
 
+    El checkpoint real vive en DVC y no se descarga en CI, asi que el test crea
+    un state dict sintetico con la misma arquitectura. Lo que se valida es la
+    resolucion de la ruta, no los pesos entrenados.
+    """
+    torch = pytest.importorskip("torch")
+
+    from ml.models.adapter import AestheticProjectionHead
     from services.garment_analysis import analyzer
 
-    real_ckpt = (
-        Path(analyzer.__file__).resolve().parents[3] / "models" / "fashion_clip_adapter.pt"
-    )
     # Simular ruta de Docker /app/src/services/garment_analysis/analyzer.py
     fake_app = tmp_path / "app"
     fake_file = fake_app / "src" / "services" / "garment_analysis" / "analyzer.py"
     fake_file.parent.mkdir(parents=True)
     fake_file.write_text("# stub", encoding="utf-8")
     (fake_app / "models").mkdir()
-    (fake_app / "models" / "fashion_clip_adapter.pt").write_bytes(real_ckpt.read_bytes())
+
+    synthetic_head = AestheticProjectionHead(
+        input_dim=512,
+        hidden_dim=256,
+        output_dim=128,
+        num_aesthetics=12,
+    )
+    torch.save(synthetic_head.state_dict(), fake_app / "models" / "fashion_clip_adapter.pt")
 
     monkeypatch.setattr(analyzer, "__file__", str(fake_file))
     monkeypatch.setattr(analyzer, "_adapter_checked", False)
