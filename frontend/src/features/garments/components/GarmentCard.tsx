@@ -28,24 +28,25 @@ export function GarmentCard({
   footer,
   className,
 }: GarmentCardProps): JSX.Element {
-  const [loaded, setLoaded] = useState(false);
+  const [imageError, setImageError] = useState(false);
   const alt = `${category}, estética ${dominantAesthetic}`;
 
   const image = (
-    <div className="relative aspect-square w-full overflow-hidden bg-muted">
-      {/* eslint-disable-next-line @next/next/no-img-element -- processed_image_url is an
-          arbitrary host (schema: z.string().url(), no host constraint) until every image
-          provider is confirmed to be Cloudinary; next/image would reject anything else. */}
-      <img
-        src={imageUrl}
-        alt={alt}
-        loading="lazy"
-        onLoad={() => setLoaded(true)}
-        className={cn(
-          'h-full w-full object-cover transition-[opacity,transform] duration-500 group-hover:scale-[1.03]',
-          loaded ? 'opacity-100 duration-300' : 'opacity-0'
-        )}
-      />
+    <div className="relative aspect-square w-full overflow-hidden bg-garment-studio">
+      {imageError ? (
+        <div className="flex h-full w-full items-center justify-center p-3 text-center text-xs text-neutral-600">
+          Vista previa no disponible
+        </div>
+      ) : (
+        // eslint-disable-next-line @next/next/no-img-element -- processed_image_url acepta cualquier host configurado
+        <img
+          src={imageUrl}
+          alt={alt}
+          loading="lazy"
+          onError={() => setImageError(true)}
+          className="h-full w-full object-contain p-2 transition-transform duration-300 group-hover:scale-[1.03]"
+        />
+      )}
     </div>
   );
 

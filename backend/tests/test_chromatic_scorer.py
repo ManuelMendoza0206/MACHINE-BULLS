@@ -86,3 +86,11 @@ def test_embedding_score_ortogonal_en_rango() -> None:
 def test_embedding_score_uno_solo() -> None:
     """Sin pares no hay similitud que medir: valor neutro."""
     assert embedding_score([[1.0, 2.0]]) == 0.5
+
+
+def test_score_pair_tolera_colores_legacy_sin_hsv() -> None:
+    """Colores legacy solo con hex/rgb/percentage no deben lanzar KeyError."""
+    legacy_red = [{"name": "principal", "hex": "#cc3333", "rgb": [204, 51, 51], "percentage": 85.0}]
+    legacy_cyan = [{"hex": "#33cccc"}]
+    score = score_pair(legacy_red, legacy_cyan)
+    assert 0.7 < score <= 1.0

@@ -24,26 +24,26 @@ export default function WardrobePage(): JSX.Element {
               </Badge>
               <span className="inline-flex items-center gap-1.5 rounded-full bg-accent/10 px-2.5 py-0.5 text-[11px] font-medium text-accent border border-accent/20">
                 <Sparkles className="h-3 w-3" />
-                Identificación de colores
+                Detección de colores
               </span>
             </div>
             <h1 className="text-3xl sm:text-4xl font-extrabold tracking-tight text-foreground">
               Tu armario
             </h1>
             <p className="text-sm sm:text-base text-muted-foreground leading-relaxed max-w-2xl text-pretty">
-              Sube fotos de tus prendas o elige del catálogo cápsula para empezar a armar
-              combinaciones y probarlas en tu silueta.
+              Sube fotos de tu ropa o elige básicos del catálogo para armar conjuntos y ver cómo te
+              quedan.
             </p>
           </div>
 
           <div className="flex flex-wrap items-center gap-y-2 gap-x-5 pt-4 mt-2 border-t border-border/60 text-xs text-muted-foreground">
             <span className="inline-flex items-center gap-1.5">
               <Layers className="h-3.5 w-3.5 text-accent" />
-              Fondo eliminado automáticamente
+              Quitamos el fondo por ti
             </span>
             <span className="inline-flex items-center gap-1.5">
               <ShieldCheck className="h-3.5 w-3.5 text-accent" />
-              Tus fotos están protegidas
+              Tus fotos son privadas
             </span>
           </div>
         </BentoCard>

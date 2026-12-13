@@ -33,6 +33,12 @@ from config import settings
 
 logger = logging.getLogger(__name__)
 
+
+class NonRetryableVtonError(RuntimeError):
+    """Error determinista del proveedor VTON (ej. tunel caido 404 o cuota agotada)."""
+
+    retryable = False
+
 REPLICATE_API = "https://api.replicate.com/v1"
 IDM_VTON_VERSION = "0513734a452173b8173e907e3a59d19a36266e55b48528559432bd21c7d7e985"
 
@@ -182,6 +188,14 @@ class ReplicateVtonProvider:
             resp = client.post(
                 f"{REPLICATE_API}/predictions", json=payload, headers=headers
             )
+            if resp.status_code == 402:
+                raise NonRetryableVtonError(
+                    "El proveedor Replicate no tiene crédito disponible (HTTP 402)."
+                )
+            if resp.status_code in {401, 403, 404}:
+                raise NonRetryableVtonError(
+                    f"Error de configuración en Replicate (HTTP {resp.status_code})."
+                )
             resp.raise_for_status()
             data = resp.json()
 
@@ -295,6 +309,21 @@ class HttpVtonProvider:
                     f"No se pudo conectar con el servidor VTON en {self._endpoint}. "
                     f"Si usas CatVTON nativo en el host, verifica que 'server.py' esté corriendo en el puerto 7861."
                 ) from exc
+            except httpx.HTTPStatusError as exc:
+                status_code = exc.response.status_code
+                ctype = exc.response.headers.get("content-type", "").lower()
+                if _is_ngrok_url(self._endpoint) and (
+                    status_code in {404, 502, 503} or "html" in ctype
+                ):
+                    raise NonRetryableVtonError(
+                        f"El túnel CatVTON de ngrok no está activo (HTTP {status_code}). "
+                        "Reinicia `backend/scripts/catvton_ngrok.py` y actualiza VTON_HTTP_URL."
+                    ) from exc
+                if status_code in {400, 401, 403, 404}:
+                    raise NonRetryableVtonError(
+                        f"El servidor VTON devolvió HTTP {status_code} en {self._endpoint}."
+                    ) from exc
+                raise
             content_type = resp.headers.get("content-type", "")
             if content_type.startswith("image/"):
                 return resp.content

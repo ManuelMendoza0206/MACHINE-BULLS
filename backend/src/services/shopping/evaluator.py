@@ -88,7 +88,7 @@ def evaluate_prospective_garment(
     analisis = analyze_garment(imagen_procesada)
 
     rel_orig, _ = storage.save_image(image_bytes, "garments")
-    rel_proc, _ = storage.save_image(proc_bytes, "garments")
+    rel_proc, _ = storage.save_image(proc_bytes, "garments", ext="png")
 
     # Guardar como prenda candidata (is_candidate = True, sin GarmentOwnership todavia)
     candidate = Garment(

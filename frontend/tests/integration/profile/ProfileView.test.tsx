@@ -43,16 +43,33 @@ describe('ProfileView', () => {
 
     expect(await screen.findByText('demo@styleme.test')).toBeInTheDocument();
     // Stats derivadas del fixture capsule (3 prendas: top/bottom/footwear).
-    expect(screen.getByText('Prendas digitizadas')).toBeInTheDocument();
+    expect(screen.getByText('Prendas guardadas')).toBeInTheDocument();
     // El total mostrado es `garments.length`, no solo la etiqueta (E0-T5):
     // si la vista dejara de renderizar el conteo, este assert falla.
-    const totalEl = screen.getByText('Prendas digitizadas').nextElementSibling;
+    const totalEl = screen.getByText('Prendas guardadas').nextElementSibling;
     expect(totalEl).toHaveTextContent(/^3$/);
     expect(screen.getByText('Parte superior')).toBeInTheDocument();
     // Proveedor VTON desde /health — clave para la demo (mock hoy, VM mañana).
     expect(await screen.findByTestId('vton-provider')).toHaveTextContent('mock');
-    expect(screen.getByText(/openai\/clip-vit-base-patch32/)).toBeInTheDocument();
-    expect(await screen.findByRole('heading', { name: /foto canónica/i })).toBeInTheDocument();
+    expect(screen.getByText(/patrickjohncyh\/fashion-clip/)).toBeInTheDocument();
+    expect(
+      await screen.findByRole('heading', { name: /mi foto guardada para el probador/i })
+    ).toBeInTheDocument();
+  });
+
+  it('muestra el clip_model reportado por /health cuando el backend lo incluye', async () => {
+    server.use(
+      http.get('*/health', () =>
+        HttpResponse.json({
+          status: 'ok',
+          vton_provider: 'catvton',
+          clip_model: 'patrickjohncyh/fashion-clip-v2',
+        })
+      )
+    );
+
+    renderWithProviders(<ProfileView />);
+    expect(await screen.findByText(/patrickjohncyh\/fashion-clip-v2/)).toBeInTheDocument();
   });
 
   it('ofrece cerrar sesión', async () => {

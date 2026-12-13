@@ -48,7 +48,7 @@ export function AuthForm({ mode, onSuccess }: AuthFormProps): JSX.Element {
         toast.info(msg);
         return;
       }
-      toast.success(isSignup ? '¡Cuenta creada con éxito!' : '¡Bienvenido de vuelta!');
+      toast.success(isSignup ? 'Tu cuenta ya está lista.' : 'Sesión iniciada.');
       onSuccess(user);
     } catch (err) {
       let msg = 'Ocurrió un error inesperado.';
@@ -170,7 +170,7 @@ export function AuthForm({ mode, onSuccess }: AuthFormProps): JSX.Element {
           <button
             type="button"
             onClick={() => setShowPassword(prev => !prev)}
-            aria-label={showPassword ? 'Ocultar clave' : 'Mostrar clave'}
+            aria-label={showPassword ? 'Ocultar caracteres' : 'Mostrar caracteres'}
             className="absolute right-2.5 p-1 text-muted-foreground/60 hover:text-foreground transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent rounded-lg"
           >
             {showPassword ? (

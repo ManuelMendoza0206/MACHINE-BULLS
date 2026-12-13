@@ -9,7 +9,8 @@ from __future__ import annotations
 from datetime import UTC, datetime
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Form, HTTPException, UploadFile
+from fastapi import APIRouter, Depends, Form, HTTPException, Query, UploadFile
+from fastapi.responses import Response
 from sqlalchemy.orm import Session
 
 from db.session import get_session
@@ -155,3 +156,23 @@ def purge_user_photos(user: UserDep) -> dict:
         "purged_count": len(eliminados),
         "message": "Fotos temporales purgadas correctamente por solicitud de privacidad.",
     }
+
+
+@router.get("/media/private/{relative_path:path}")
+def serve_private_media(
+    relative_path: str,
+    token: Annotated[str, Query(...)],
+) -> Response:
+    """Sirve fotos privadas de usuarios exclusivamente mediante token HMAC firmado y temporal."""
+    if not storage.is_private_path(relative_path) or not storage.verify_private_media_token(relative_path, token):
+        raise HTTPException(status_code=403, detail="Acceso no autorizado a media privada.")
+    try:
+        data = storage.read_bytes(relative_path)
+    except FileNotFoundError as exc:
+        raise HTTPException(status_code=404, detail="Archivo no encontrado.") from exc
+    media_type = "image/png" if relative_path.lower().endswith(".png") else "image/jpeg"
+    return Response(
+        content=data,
+        media_type=media_type,
+        headers={"Cache-Control": "private, max-age=300"},
+    )

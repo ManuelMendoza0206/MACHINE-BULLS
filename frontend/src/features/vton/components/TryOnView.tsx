@@ -41,15 +41,15 @@ const POSITION_LABEL: Record<OutfitPosition, string> = {
 };
 
 const STAGE_LABELS: Record<string, string> = {
-  queued: 'En cola de procesamiento',
-  validating: 'Validando postura A-Pose',
-  preprocessing: 'Preparando silueta y prendas',
-  pose_estimation: 'Estimando puntos clave corporales',
-  generating: 'Generando prueba virtual con IA',
-  layering: 'Combinando capas de prendas',
-  uploading: 'Guardando resultado final',
-  completed: 'Completado',
-  failed: 'Error en el procesamiento',
+  queued: 'En cola',
+  validating: 'Revisando postura',
+  preprocessing: 'Preparando foto y prendas',
+  pose_estimation: 'Ubicando puntos del cuerpo',
+  generating: 'Generando tu prueba virtual',
+  layering: 'Combinando prendas',
+  uploading: 'Guardando resultado',
+  completed: 'Listo',
+  failed: 'No se pudo completar',
 };
 
 function getStageStepIndex(stage: string | null): 1 | 2 | 3 {
@@ -681,14 +681,14 @@ export function TryOnView(): JSX.Element {
                   return (
                     <li
                       key={ref.garment_id}
-                      className="group relative aspect-square overflow-hidden rounded-2xl bg-muted/50 border border-border/60 transition-all hover:border-accent/50 hover:shadow-xs"
+                      className="group relative aspect-square overflow-hidden rounded-2xl bg-garment-studio border border-border/60 transition-all hover:border-accent/50 hover:shadow-xs"
                     >
                       {src ? (
                         // eslint-disable-next-line @next/next/no-img-element -- URL arbitraria del backend
                         <img
                           src={src}
                           alt={POSITION_LABEL[ref.position]}
-                          className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
+                          className="h-full w-full object-contain p-1.5 transition-transform duration-300 group-hover:scale-105"
                         />
                       ) : (
                         <span className="flex h-full items-center justify-center p-1 text-center text-[11px] text-muted-foreground">
@@ -714,10 +714,10 @@ export function TryOnView(): JSX.Element {
                   <span className="flex h-4 w-4 items-center justify-center rounded-full bg-accent/15 text-[10px] font-mono font-bold text-accent">
                     1
                   </span>
-                  Capa inferior
+                  Parte inferior
                 </span>
                 <span className="font-mono text-[10px] text-foreground">
-                  Ajuste de cadera y piernas
+                  Pantalón, falda o short
                 </span>
               </div>
               <div className="flex items-center justify-between text-[11px]">
@@ -725,10 +725,10 @@ export function TryOnView(): JSX.Element {
                   <span className="flex h-4 w-4 items-center justify-center rounded-full bg-accent/15 text-[10px] font-mono font-bold text-accent">
                     2
                   </span>
-                  Capa superior
+                  Parte superior
                 </span>
                 <span className="font-mono text-[10px] text-foreground">
-                  Alineación de torso y cuello
+                  Camiseta, camisa o top
                 </span>
               </div>
               <div className="flex items-center justify-between text-[11px]">
@@ -736,10 +736,10 @@ export function TryOnView(): JSX.Element {
                   <span className="flex h-4 w-4 items-center justify-center rounded-full bg-accent/15 text-[10px] font-mono font-bold text-accent">
                     3
                   </span>
-                  Capa exterior
+                  Abrigo
                 </span>
                 <span className="font-mono text-[10px] text-foreground">
-                  Superposición sin deformación
+                  Chaqueta o capa exterior
                 </span>
               </div>
             </div>
@@ -747,8 +747,8 @@ export function TryOnView(): JSX.Element {
         </div>
 
         <div className="pt-4 mt-4 border-t border-border/50 text-[11px] text-muted-foreground flex items-center justify-between">
-          <span>Difusión asistida por MediaPipe</span>
-          <span className="font-mono text-accent">Orden verificado</span>
+          <span>Colocamos cada prenda en orden</span>
+          <span className="font-mono text-accent">De abajo hacia arriba</span>
         </div>
       </Card>
 
@@ -758,12 +758,10 @@ export function TryOnView(): JSX.Element {
           <div className="flex items-center justify-between pb-3 border-b border-border/60">
             <div>
               <h2 className="text-xl font-bold tracking-tight text-foreground">Tu foto</h2>
-              <p className="text-xs text-muted-foreground mt-0.5">
-                Foto frontal de cuerpo completo en postura A-Pose
-              </p>
+              <p className="text-xs text-muted-foreground mt-0.5">De frente y de cuerpo entero</p>
             </div>
             <span className="text-xs font-mono text-muted-foreground bg-muted/60 px-2.5 py-1 rounded-full">
-              MediaPipe A-Pose
+              Revisión de postura
             </span>
           </div>
           <PhotoConsentGate variant="vton">
@@ -854,15 +852,15 @@ export function TryOnView(): JSX.Element {
                       {/* eslint-disable-next-line @next/next/no-img-element -- foto canónica del backend */}
                       <img
                         src={canonicalPhoto.data?.photo_url ?? ''}
-                        alt="Foto canónica guardada"
+                        alt="Tu foto guardada"
                         className="h-16 w-12 rounded-lg object-cover"
                       />
                       <div className="min-w-0 flex-1">
                         <p className="text-xs font-semibold text-foreground">
-                          Usar mi foto canónica
+                          Usar mi foto guardada
                         </p>
                         <p className="text-[11px] text-muted-foreground">
-                          Guardada con consentimiento. No hace falta subirla de nuevo.
+                          Ya la guardaste antes. No hace falta subirla de nuevo.
                         </p>
                       </div>
                       <Button
@@ -880,7 +878,7 @@ export function TryOnView(): JSX.Element {
                     onFilesSelected={handleFiles}
                     multiple={false}
                     title="Sube tu foto de cuerpo completo"
-                    subtitle="Foto frontal, buena luz y brazos ligeramente separados (postura A-Pose)"
+                    subtitle="De frente, con buena luz y los brazos un poco separados"
                     badgeText="JPG, PNG, WEBP · 1 foto tuya"
                     inputAriaLabel="Seleccionar fotos tuyas para la prueba virtual"
                   />
@@ -898,7 +896,7 @@ export function TryOnView(): JSX.Element {
                   )}
                   <div className="rounded-lg border border-border/80 bg-muted/30 p-3 space-y-2">
                     <p className="text-xs font-medium text-muted-foreground">
-                      O usa un modelo rápido para la demo:
+                      O prueba rápido con un ejemplo:
                     </p>
                     <div className="flex flex-wrap gap-2">
                       <Button
@@ -910,7 +908,7 @@ export function TryOnView(): JSX.Element {
                           void loadSample('/samples/usuario_canonico.jpg', 'usuario_canonico.jpg')
                         }
                       >
-                        ✓ Modelo A-Pose (Canónico)
+                        Modelo de ejemplo (recomendado)
                       </Button>
                       <Button
                         type="button"
@@ -921,7 +919,7 @@ export function TryOnView(): JSX.Element {
                           void loadSample('/samples/usuario_apose.jpg', 'usuario_apose.jpg')
                         }
                       >
-                        ⚠ Probar rechazo A-Pose
+                        Ejemplo con mala postura
                       </Button>
                     </div>
                   </div>
@@ -967,7 +965,7 @@ export function TryOnView(): JSX.Element {
                           void loadSample('/samples/usuario_canonico.jpg', 'usuario_canonico.jpg')
                         }
                       >
-                        ✓ Probar con modelo de ejemplo
+                        Probar con modelo de ejemplo
                       </Button>
                     </div>
                   ) : null}
@@ -1006,13 +1004,9 @@ export function TryOnView(): JSX.Element {
                     <RefreshCw className="h-4 w-4 shrink-0 animate-spin motion-reduce:animate-none text-accent" />
                   )}
                   <div className="flex-1">
-                    <p className="font-medium text-foreground">
-                      1. Validación de postura y prendas
-                    </p>
+                    <p className="font-medium text-foreground">1. Revisión de foto y prendas</p>
                     <p className="text-[11px] text-muted-foreground">
-                      {activeStepIndex > 1
-                        ? 'Postura verificada'
-                        : (stageDisplay ?? 'Preparando entrada')}
+                      {activeStepIndex > 1 ? 'Postura lista' : (stageDisplay ?? 'Preparando foto')}
                     </p>
                   </div>
                 </div>
@@ -1037,12 +1031,12 @@ export function TryOnView(): JSX.Element {
                         activeStepIndex >= 2 ? 'text-foreground' : 'text-muted-foreground'
                       }`}
                     >
-                      2. Ajuste a tu silueta e inferencia IA
+                      2. Ajuste a tu cuerpo
                     </p>
                     <p className="text-[11px] text-muted-foreground">
                       {activeStepIndex === 2 && stageDisplay
                         ? stageDisplay
-                        : 'Alineación de prendas y silueta'}
+                        : 'Ubicando prendas sobre tu foto'}
                     </p>
                   </div>
                 </div>
@@ -1065,12 +1059,12 @@ export function TryOnView(): JSX.Element {
                         activeStepIndex === 3 ? 'text-foreground' : 'text-muted-foreground'
                       }`}
                     >
-                      3. Colocación de prendas por capas
+                      3. Armado del look final
                     </p>
                     <p className="text-[11px] text-muted-foreground">
                       {activeStepIndex === 3 && stageDisplay
                         ? stageDisplay
-                        : 'Renderizado y combinación final'}
+                        : 'Mezclando las capas de ropa'}
                     </p>
                   </div>
                 </div>
@@ -1112,7 +1106,7 @@ export function TryOnView(): JSX.Element {
                 Está tardando más de lo normal
               </p>
               <p className="text-sm text-muted-foreground">
-                El job sigue procesándose en el servidor — la inferencia no se ha cancelado.
+                Seguimos procesando tu prueba en el servidor, no se canceló.
               </p>
               {manualCheckMsg && (
                 <p className="rounded-xl border border-border bg-background p-2.5 text-xs font-medium text-foreground">

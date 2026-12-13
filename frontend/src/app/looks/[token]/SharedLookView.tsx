@@ -45,7 +45,9 @@ export function SharedLookView({ token }: { token: string }): JSX.Element {
           {imageFailed ? (
             <div className="flex aspect-3/4 w-full flex-col items-center justify-center gap-3 rounded-2xl border border-dashed border-border bg-background/60 px-6 text-center">
               <ImageOff className="h-8 w-8 text-muted-foreground" />
-              <p className="text-sm font-semibold text-foreground">Este look ya no está disponible</p>
+              <p className="text-sm font-semibold text-foreground">
+                Este look ya no está disponible
+              </p>
               <p className="text-xs text-muted-foreground">
                 Los enlaces de compartir expiran a las 24 horas.
               </p>
@@ -71,11 +73,11 @@ export function SharedLookView({ token }: { token: string }): JSX.Element {
           </Badge>
 
           <h1 className="mt-4 text-2xl font-extrabold tracking-tight text-foreground sm:text-3xl">
-            Un look para inspirarte
+            Mira cómo queda este look
           </h1>
           <p className="mt-3 text-sm leading-relaxed text-muted-foreground">
-            Esta combinación se generó con StyleMe a partir de un armario real y una prueba virtual
-            sobre foto corporal.
+            Esta combinación salió de un armario real en StyleMe y se probó directamente sobre una
+            foto.
           </p>
 
           <div className="mt-6 space-y-3">
@@ -100,8 +102,7 @@ export function SharedLookView({ token }: { token: string }): JSX.Element {
           )}
 
           <p className="mt-6 border-t border-border/60 pt-4 text-[11px] leading-relaxed text-muted-foreground">
-            El enlace expira 24 horas después de compartirse. La foto original del usuario no se
-            expone en esta página.
+            Este enlace vence en 24 horas y no muestra tu foto original sin prendas.
           </p>
         </Card>
       </div>

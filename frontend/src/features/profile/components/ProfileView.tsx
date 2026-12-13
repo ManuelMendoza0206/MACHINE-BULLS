@@ -147,7 +147,7 @@ export function ProfileView(): JSX.Element {
               </p>
             </div>
             <div className="flex items-center gap-2">
-              <span className="text-xs text-muted-foreground">Prendas digitizadas</span>
+              <span className="text-xs text-muted-foreground">Prendas guardadas</span>
               <span className="text-2xl font-extrabold font-mono text-accent">
                 {garments.length}
               </span>
@@ -170,7 +170,7 @@ export function ProfileView(): JSX.Element {
             </div>
           ) : (
             <p className="text-xs text-muted-foreground leading-relaxed">
-              Todavía no has subido prendas — empieza desde el armario.
+              Todavía no subiste prendas. Empieza desde tu armario.
             </p>
           )}
         </div>
@@ -197,7 +197,7 @@ export function ProfileView(): JSX.Element {
             <div className="flex items-center justify-between p-2.5 rounded-xl bg-muted/30">
               <span>Clasificación</span>
               <span className="font-mono text-[11px] text-foreground">
-                CLIP local · openai/clip-vit-base-patch32
+                CLIP local · {health.data?.clip_model ?? 'patrickjohncyh/fashion-clip'}
               </span>
             </div>
             <div className="flex items-center justify-between p-2.5 rounded-xl bg-muted/30">

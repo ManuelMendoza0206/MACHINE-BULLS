@@ -1,0 +1,24 @@
+# Feature: Cables sueltos & integration bug fixes
+Branch: `feat/cambios-finales`
+Scope: Fix all integration bugs and disconnected behaviors identified in the codebase audit of `feat/cambios-finales`.
+
+## Specs
+- S1: User requested: `"sabes a ver esos cables sueltos tienes que hacer a ver tenemos que corregir errores todos"` — Seed capsule colors & embeddings must be compatible with `chromatic_scorer.py` and `recommender/engine.py` (`h`, `s`, `v`, `mass`, 128-D embeddings, aesthetic normalization for `"Old Money"` / `"old_money"`), and `chromatic_scorer.py` must tolerate legacy color entries lacking `h`/`s`/`v` without raising `KeyError`.
+- S2: `ResNetFallbackClassifier` must not instantiate untrained `models.resnet50(weights=None)` when no checkpoint exists (`model_path=None`), keeping CLIP's semantic aesthetics intact unless a real trained checkpoint is configured; `services/shopping/evaluator.py` must persist processed PNG cutouts with `ext="png"`.
+- S3: Shared capsule garments (`owner_id=None`) must not expose broken `PATCH /api/v1/garments/{id}/status` 403 toggles in `CapsuleCatalogGrid.tsx` or `MyWardrobeGrid.tsx`; `WardrobeAnalyticsItemSchema.position` must accept `nullable()` matching `Garment.position`; `/health` and `ProfileView.tsx` must display the configured CLIP model (`patrickjohncyh/fashion-clip`) instead of hardcoded `openai/clip-vit-base-patch32`; remove unused `PhotoCard.tsx`.
+- S4: Implement `DELETE /api/v1/outfits/{outfit_id}` safely cleaning up dependent references (`VtonJob.outfit_id`, `OutfitPlan.outfit_id`, `OutfitFeedback`, `OutfitUsageLog`, `OutfitGarment`), tighten `outfits.py` ownership guards (remove `DEMO_USER_EMAIL` bypasses and filter `is_candidate=False`), wire `OutfitsView.tsx` to call `DELETE /api/v1/outfits/{id}` on dismiss while preserving `localStorage` state, wire `useProfilePreferences().defaultAesthetic` as fallback below URL `?aesthetic=`, and keep capsule/wardrobe query invalidations consistent.
+- S5: `confirm_plan_usage` (`backend/src/api/planner.py`) must synthesize an `Outfit` and record `OutfitUsageLog` when confirming manual or packing-trip plans (`plan.outfit_id is None` and `plan.garment_ids` non-empty) so wardrobe analytics `utilization_rate` updates accurately; frontend planner mutations must invalidate `['wardrobe', 'analytics']`.
+- S6: Verify all backend (`ruff`, `pytest`) and frontend (`typecheck`, `lint`, `vitest`, `next build`, `playwright test`) gates pass after all edits, plus run an independent read-only verifier for high-risk authorization and contract changes.
+
+## Tasks
+- [x] T1 | S1 | route: inline (<=100 lines/fix, shared seed/recommender units) | commit: ba39631 — Fix `seed_capsule_catalog.py`, `chromatic_scorer.py`, and `engine.py` color/embedding/aesthetic compatibility + tests
+- [x] T2 | S2 | route: inline (small ML/shopping fixes) | commit: ba39631 — Fix `ResNetFallbackClassifier` untrained weights guard, `analyzer.py` fallback behavior, and `shopping/evaluator.py` `ext="png"` + tests
+- [x] T3 | S3 | route: inline (contract & UI status fixes) | commit: 06bbee5 — Fix capsule/wardrobe status toggles (`is_editable`), `WardrobeAnalyticsItemSchema.position` nullable, `/health` `clip_model` + `ProfileView.tsx`, and remove orphan `PhotoCard.tsx` + tests
+- [x] T4 | S4 | route: inline (shared files `outfits.py`/`OutfitsView.tsx`/`handlers.ts`) | commit: 916bc1a — Implement `DELETE /api/v1/outfits/{id}`, strict ownership checks, `OutfitsView` delete + `defaultAesthetic` wiring, and query invalidation sync + tests
+- [x] T5 | S5 | route: inline (small planner/analytics wiring) | commit: a818664 — Record `OutfitUsageLog` for manual/packing plans in `confirm_plan_usage` and invalidate analytics cache + tests
+- [x] T6 | S6 | route: inline checks + delegated independent verifier (Risk items 2 & 3) | commit: 1815980 — Full regression verification (`ruff`, `pytest` 359/359, `typecheck`, `lint`, `vitest` 517/517, `build`, `playwright` 26/26) and independent verifier PASS
+
+## Log
+- L1: User request (2026-12-10T22:46:29-04:00): "sabes a ver esos cables sueltos tienes que hacer a ver tenemos que corregir errores todos"
+- L2: Route decision: Inline execution for T1-T5 because each unit touches overlapping files/tests (`outfits.py`, `OutfitsView.tsx`, `handlers.ts`, `test_api_flows.py`) or is <100 lines per fix; independent read-only verifier planned at T6 because T3/T4 touch authorization checks (Risk item 2) and public API/schema contracts (Risk item 3).
+- L3: Independent verifier (conversation 08c1c5f6) returned PASS on S1-S5 and flagged 3 minor edge cases (stale `outfit_id` on `resetDismissed`, missing `capsule-catalog` invalidation on upload, shared capsule laundry mutation in `confirm_plan_usage`); all 3 fixed in commit `1815980` and re-verified with full backend (`359 passed`, `ruff` clean) and frontend (`typecheck`, `eslint`, `517 passed` Vitest, `next build`, `26 passed` Playwright E2E) suites.

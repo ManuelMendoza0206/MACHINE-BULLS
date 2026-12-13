@@ -166,6 +166,8 @@ def retry_with_backoff(  # noqa: UP047
         try:
             return operation()
         except retryable_exceptions as exc:
+            if not getattr(exc, "retryable", True):
+                raise
             attempt += 1
             if attempt > max_retries:
                 logger.error("Agotados %d reintentos con backoff. Último error: %s", max_retries, exc)

@@ -39,14 +39,19 @@ function formatDateHeading(dateStr: string): string {
   });
 }
 
+function formatLocalIsoDate(d: Date): string {
+  const year = d.getFullYear();
+  const month = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+}
+
 function getNext7Days(): string[] {
   const dates: string[] = [];
   const today = new Date();
   for (let i = 0; i < 7; i++) {
-    const d = new Date(today);
-    d.setDate(today.getDate() + i);
-    const datePart = d.toISOString().split('T')[0] ?? '';
-    dates.push(datePart);
+    const d = new Date(today.getFullYear(), today.getMonth(), today.getDate() + i);
+    dates.push(formatLocalIsoDate(d));
   }
   return dates;
 }
@@ -115,10 +120,14 @@ export function PlannerView(): React.JSX.Element {
         ? 'Error al cargar los planes.'
         : null);
 
-  async function refreshPlannerData(includeGarments = false) {
+  async function refreshPlannerData(includeGarments = false, includeAnalytics = false) {
     await queryClient.invalidateQueries({ queryKey: ['planner', 'plans'] });
     if (includeGarments) {
       await queryClient.invalidateQueries({ queryKey: ['garments-list'] });
+      await queryClient.invalidateQueries({ queryKey: ['garments'] });
+    }
+    if (includeAnalytics) {
+      await queryClient.invalidateQueries({ queryKey: ['wardrobe', 'analytics'] });
     }
   }
 
@@ -172,7 +181,7 @@ export function PlannerView(): React.JSX.Element {
             : '¡Uso confirmado con éxito!'
         );
         setTimeout(() => setSuccessMessage(null), 3500);
-        await refreshPlannerData(sendToLaundry);
+        await refreshPlannerData(sendToLaundry, true);
       } catch (err: unknown) {
         setActionError(err instanceof Error ? err.message : 'Error al confirmar uso.');
       }
@@ -402,7 +411,7 @@ export function PlannerView(): React.JSX.Element {
               Agendar conjunto para el guardarropa
             </h3>
             <p className="text-xs text-muted-foreground mb-4">
-              Selecciona las prendas y la ocasión prevista para planificar tu atuendo.
+              Elige las prendas y el tipo de salida para dejar listo tu look.
             </p>
 
             <form onSubmit={handleCreatePlan} className="space-y-4">

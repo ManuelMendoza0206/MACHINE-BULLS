@@ -6,6 +6,7 @@ import { apiRequest } from '@/lib/api/client';
 export const HealthSchema = z.object({
   status: z.string(),
   vton_provider: z.string(),
+  clip_model: z.string().optional(),
 });
 export type Health = z.infer<typeof HealthSchema>;
 

@@ -78,7 +78,7 @@ export function ProfileVtonPhotoCard(): JSX.Element {
           <div className="flex flex-wrap items-center gap-2">
             <Camera className="h-4 w-4 text-accent" aria-hidden="true" />
             <h2 className="text-lg font-bold tracking-tight text-foreground">
-              Mi foto canónica para el probador virtual
+              Mi foto guardada para el probador
             </h2>
             <Badge
               variant="outline"
@@ -89,9 +89,9 @@ export function ProfileVtonPhotoCard(): JSX.Element {
             </Badge>
           </div>
           <p className="text-xs text-muted-foreground leading-relaxed max-w-2xl">
-            Sube una foto tuya frontal en postura A-Pose para usarla por defecto al probar outfits.
-            Si en una prueba quieres usar otra foto distinta, podrás hacerlo puntualmente sin
-            sobrescribir esta.
+            Sube una foto de frente, de cuerpo entero y con los brazos un poco separados, para
+            usarla por defecto al probar outfits. Si en una prueba quieres usar otra foto distinta,
+            podrás hacerlo puntualmente sin sobrescribir esta.
           </p>
         </div>
       </div>
@@ -176,7 +176,7 @@ export function ProfileVtonPhotoCard(): JSX.Element {
                     ? 'Validando y guardando tu foto…'
                     : 'Sube tu foto base de cuerpo completo'
                 }
-                subtitle="De frente, cuerpo entero y brazos ligeramente separados (postura A-Pose)"
+                subtitle="De frente, cuerpo entero y con los brazos un poco separados"
                 badgeText="JPG, PNG, WEBP · 1 foto privada"
                 inputAriaLabel="Seleccionar foto corporal por defecto"
                 className="md:min-h-[220px] lg:min-h-[240px]"

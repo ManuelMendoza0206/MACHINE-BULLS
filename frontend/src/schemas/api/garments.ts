@@ -58,6 +58,7 @@ export const GarmentSummarySchema = z.object({
   position: GarmentPositionSchema.nullable().optional(),
   status: GarmentStatusSchema.optional(),
   pattern: z.string().nullable().optional(),
+  is_editable: z.boolean().optional(),
 });
 export type GarmentSummary = z.infer<typeof GarmentSummarySchema>;
 

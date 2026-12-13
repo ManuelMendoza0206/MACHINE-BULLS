@@ -28,8 +28,10 @@ import {
   LocateFixed,
 } from 'lucide-react';
 import { useMe } from '@/features/auth/hooks/useMe';
+import { useAuth } from '@/features/auth/hooks/useAuth';
 import { listCapsuleGarments } from '@/features/garments/api/listCapsuleGarments';
 import { listGarments } from '@/features/garments/api/listGarments';
+import { deleteOutfit } from '@/features/outfits/api/deleteOutfit';
 import { recommendOutfits } from '@/features/outfits/api/recommendOutfits';
 import { remixOutfit } from '@/features/outfits/api/remixOutfit';
 import { submitOutfitFeedback } from '@/features/outfits/api/submitOutfitFeedback';
@@ -37,6 +39,7 @@ import { wearOutfit } from '@/features/outfits/api/wearOutfit';
 import { ManualOutfitBuilderModal } from '@/features/outfits/components/ManualOutfitBuilderModal';
 import { StylistAdviceModal } from '@/features/outfits/components/StylistAdviceModal';
 import { createOutfitPlan } from '@/features/planner/api/plannerApi';
+import { getDefaultAesthetic } from '@/features/profile/lib/profilePreferences';
 import { fetchCurrentWeather } from '@/features/shopping/api/fetchCurrentWeather';
 import { mapStatusToUserMessage } from '@/lib/api/mapStatusToUserMessage';
 import { ApiError } from '@/lib/errors';
@@ -191,7 +194,7 @@ function OutfitCard({
             return (
               <li
                 key={ref.garment_id}
-                className="group relative aspect-square overflow-hidden rounded-2xl bg-muted/60 border border-border/50 transition-all hover:border-accent/40"
+                className="group relative aspect-square overflow-hidden rounded-2xl bg-garment-studio border border-border/50 transition-all hover:border-accent/40"
               >
                 {garment ? (
                   // eslint-disable-next-line @next/next/no-img-element -- URL arbitraria del backend (schema .url(), sin host restringido)
@@ -199,7 +202,7 @@ function OutfitCard({
                     src={garment.processed_image_url}
                     alt={alt}
                     loading="lazy"
-                    className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
+                    className="h-full w-full object-contain p-1.5 transition-transform duration-300 group-hover:scale-105"
                   />
                 ) : (
                   <span className="flex h-full items-center justify-center p-1 text-center text-xs text-muted-foreground">
@@ -230,7 +233,7 @@ function OutfitCard({
           className="h-8 rounded-full px-3 text-xs text-accent hover:bg-accent/10 hover:text-accent gap-1.5 w-fit"
         >
           <Wand2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-          <span>Profundizar con Estilista IA</span>
+          <span>Pedir opinión de estilo</span>
         </Button>
 
         <div className="space-y-3 pt-2">
@@ -349,15 +352,21 @@ function OutfitCard({
 export function OutfitsView(): JSX.Element {
   const router = useRouter();
   const searchParams = useSearchParams();
+  const { user: authUser } = useAuth();
   const { data: me, isLoading: meLoading, error: meError } = useMe();
   const userId = me?.user_id;
+  const [ignoreProfileAesthetic, setIgnoreProfileAesthetic] = useState(false);
 
   // Regla de prevalencia (86e301dru): query params de la URL tienen prioridad estricta sobre la preferencia guardada
   const queryAesthetic =
     typeof searchParams?.get === 'function'
       ? searchParams.get('aesthetic') || searchParams.get('target_aesthetic') || null
       : null;
-  const targetAesthetic = queryAesthetic ?? undefined;
+  const profileAesthetic = !ignoreProfileAesthetic
+    ? ((userId ? getDefaultAesthetic(userId) : null) ??
+      (authUser?.id ? getDefaultAesthetic(authUser.id) : null))
+    : null;
+  const targetAesthetic = queryAesthetic ?? profileAesthetic ?? undefined;
 
   const [dismissed, setDismissed] = useState<string[]>(() => getStoredDismissed(userId));
   const [feedbackMap, setFeedbackMap] = useState<Record<string, 'like' | 'dislike'>>(() =>
@@ -472,18 +481,12 @@ export function OutfitsView(): JSX.Element {
         }
         return next;
       });
+      void deleteOutfit(id).catch(() => {
+        // Optimista en UI; si la sesión o el ID es efímero, el estado local lo mantiene oculto
+      });
     },
     [userId]
   );
-
-  const resetDismissed = useCallback(() => {
-    setDismissed([]);
-    try {
-      window.localStorage.removeItem(getDismissedKey(userId));
-    } catch {
-      // ignore storage error
-    }
-  }, [userId]);
 
   const capsule = useQuery({
     queryKey: ['capsule'],
@@ -522,6 +525,17 @@ export function OutfitsView(): JSX.Element {
     refetchOnWindowFocus: false,
   });
 
+  const { refetch: refetchRecommend } = recommend;
+  const resetDismissed = useCallback(() => {
+    setDismissed([]);
+    try {
+      window.localStorage.removeItem(getDismissedKey(userId));
+    } catch {
+      // ignore storage error
+    }
+    void refetchRecommend();
+  }, [userId, refetchRecommend]);
+
   const images = new Map<string, GarmentSummary>();
   for (const g of capsule.data?.garments ?? []) {
     images.set(g.id, g);
@@ -557,9 +571,7 @@ export function OutfitsView(): JSX.Element {
       });
       recommend.refetch();
       setRemixOutfitTarget(null);
-      setRemixSuccessMessage(
-        '¡Combinaciones alternativas generadas manteniendo tus prendas ancladas!'
-      );
+      setRemixSuccessMessage('Listo, armamos nuevas opciones manteniendo las prendas elegidas.');
       setTimeout(() => setRemixSuccessMessage(null), 4000);
     } catch (err: unknown) {
       console.error(err);
@@ -808,15 +820,25 @@ export function OutfitsView(): JSX.Element {
             {activeOutfits.length}{' '}
             {activeOutfits.length === 1 ? 'combinación para ti' : 'combinaciones para ti'}
           </p>
-          {queryAesthetic && (
+          {(queryAesthetic || profileAesthetic) && (
             <Badge
               variant="outline"
               className="ml-2 border-accent/40 bg-accent/10 text-accent font-mono text-xs px-2.5 py-0.5 inline-flex items-center gap-1.5"
             >
-              <span>Filtro: {queryAesthetic.replace(/_/g, ' ')}</span>
+              <span>
+                {queryAesthetic
+                  ? `Filtro: ${queryAesthetic.replace(/_/g, ' ')}`
+                  : `Preferencia: ${profileAesthetic?.replace(/_/g, ' ')}`}
+              </span>
               <button
                 type="button"
-                onClick={() => router.push('/outfits')}
+                onClick={() => {
+                  if (queryAesthetic) {
+                    router.push('/outfits');
+                  } else {
+                    setIgnoreProfileAesthetic(true);
+                  }
+                }}
                 className="hover:text-destructive transition-colors ml-1"
                 aria-label="Quitar filtro de estética"
               >
@@ -887,9 +909,8 @@ export function OutfitsView(): JSX.Element {
                   <h3 className="text-base font-bold tracking-tight">Expande tu armario</h3>
                 </div>
                 <p className="text-xs text-muted-foreground leading-relaxed text-pretty">
-                  Actualmente tienes 1 combinación recomendada con tus prendas disponibles. Puedes
-                  agregar más prendas al armario o adoptar piezas de la cápsula para descubrir
-                  nuevas combinaciones para tu estilo.
+                  Por ahora solo sale 1 conjunto con lo que tienes en tu armario. Sube más ropa o
+                  agrega básicos de la cápsula para armar más combinaciones.
                 </p>
                 <div className="space-y-2 pt-2 text-xs text-muted-foreground">
                   <div className="flex items-center gap-2">
@@ -961,8 +982,7 @@ export function OutfitsView(): JSX.Element {
               </button>
             </div>
             <p className="text-xs text-muted-foreground my-3">
-              Fija las prendas que te encantan de este conjunto. El recomendador buscará
-              alternativas compatibles para reemplazar las demás piezas.
+              Marca las prendas que quieras mantener y buscamos otras que combinen para el resto.
             </p>
 
             <div className="grid grid-cols-3 gap-2.5 my-4">

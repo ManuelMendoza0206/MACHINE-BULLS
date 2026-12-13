@@ -157,6 +157,11 @@ _COMBO_SCORES_CACHE: dict[tuple[str, ...], tuple[float, float]] = {}
 _BUSY_PATTERNS = frozenset({"striped", "plaid", "floral", "graphic"})
 
 
+def _normalize_aesthetic(value: str | None) -> str:
+    """Normaliza estéticas (`Old Money`, `old_money`, `old money`) para comparaciones."""
+    return str(value or "").strip().lower().replace("_", " ")
+
+
 def _rankear_y_explicar_combos(
     combos: list[list[dict[str, Any]]],
     disliked_combinations: list[set[str]] | None = None,
@@ -188,9 +193,11 @@ def _rankear_y_explicar_combos(
         score = WEIGHTS["chromatic"] * chroma + WEIGHTS["embedding"] * emb
         capas_ordenadas = _ordenar_capas(capas)
         estetica = _estetica_dominante(capas_ordenadas)
+        estetica_norm = _normalize_aesthetic(estetica)
+        preferred_norm = {_normalize_aesthetic(a) for a in (preferred_aesthetics or [])}
 
         # 1. Modulación por feedback previo (Memoria de estilo)
-        if preferred_aesthetics and estetica in preferred_aesthetics:
+        if preferred_norm and estetica_norm in preferred_norm:
             score = min(1.0, score + 0.10)
 
         # 2. Modulación por contexto térmico (Clima)
@@ -209,10 +216,13 @@ def _rankear_y_explicar_combos(
         # 3. Modulación por ocasión
         if occasion:
             occ_lower = occasion.lower()
-            if occ_lower in ("formal", "work") and estetica in ("formal", "minimalist", "old money") or occ_lower in ("sport", "outdoor") and estetica in ("gorpcore", "casual") or occ_lower in ("party", "night") and estetica in ("starboy", "y2k", "streetwear"):
-                score = min(1.0, score + 0.15)
-            elif occ_lower in ("university", "casual") and estetica in ("casual", "vintage", "soft boy"):
-                score = min(1.0, score + 0.10)
+            if (
+                (occ_lower in ("formal", "work") and estetica_norm in ("formal", "minimalist", "old money", "elegant"))
+                or (occ_lower in ("sport", "outdoor") and estetica_norm in ("gorpcore", "casual", "sporty"))
+                or (occ_lower in ("party", "night") and estetica_norm in ("starboy", "y2k", "streetwear", "elegant"))
+                or (occ_lower in ("university", "casual") and estetica_norm in ("casual", "vintage", "soft boy", "minimalist"))
+            ):
+                score = min(1.0, score + 0.15 if occ_lower not in ("university", "casual") else score + 0.10)
 
         # 4. Modulación por estampados (pattern clash vs equilibrio con piezas lisas)
         patrones = [
@@ -287,7 +297,8 @@ def recommend_outfits(
         return []
 
     if target_aesthetic:
-        filtradas = [g for g in disponibles if g.get("aesthetic") == target_aesthetic]
+        target_norm = _normalize_aesthetic(target_aesthetic)
+        filtradas = [g for g in disponibles if _normalize_aesthetic(g.get("aesthetic")) == target_norm]
         if filtradas:
             disponibles = filtradas
 
@@ -345,7 +356,8 @@ def remix_outfit(
         if g.get("id") not in pinned_set and g.get("status", "AVAILABLE") == "AVAILABLE"
     ]
     if target_aesthetic:
-        filtradas = [g for g in libres if g.get("aesthetic") == target_aesthetic]
+        target_norm = _normalize_aesthetic(target_aesthetic)
+        filtradas = [g for g in libres if _normalize_aesthetic(g.get("aesthetic")) == target_norm]
         if filtradas:
             libres = filtradas
 

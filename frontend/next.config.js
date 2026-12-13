@@ -17,7 +17,7 @@ const csp = [
   // para renderizar imagenes de prendas, capsula y resultados VTON.
   `img-src 'self' data: blob: ${apiOrigin} https://*.blob.core.windows.net`,
   "font-src 'self' data:",
-  `connect-src 'self' ${apiOrigin} https://*.supabase.co`,
+  `connect-src 'self' ${apiOrigin} https://*.supabase.co https://*.blob.core.windows.net`,
   "frame-ancestors 'none'",
   "base-uri 'self'",
   "form-action 'self'",

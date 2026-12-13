@@ -485,3 +485,38 @@ def test_http_provider_connect_error_mensaje_claro(monkeypatch: pytest.MonkeyPat
     assert "server.py" in str(excinfo.value)
 
 
+def test_http_provider_ngrok_offline_no_reintenta(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Un tunel ngrok caido (404 HTML) falla rapido como NonRetryableVtonError."""
+    import httpx
+
+    from services.vton.circuit_breaker import retry_with_backoff
+    from services.vton.provider import NonRetryableVtonError
+
+    req = httpx.Request("POST", "https://ejemplo-test.ngrok-free.dev/tryon")
+    resp = httpx.Response(
+        404,
+        request=req,
+        headers={"content-type": "text/html"},
+        text="<html><body>ERR_NGROK_3200</body></html>",
+    )
+    calls = 0
+
+    def _mock_post(*args: Any, **kwargs: Any) -> Any:
+        nonlocal calls
+        calls += 1
+        return resp
+
+    monkeypatch.setattr(httpx.Client, "post", _mock_post)
+    p = HttpVtonProvider("https://ejemplo-test.ngrok-free.dev/tryon")
+
+    with pytest.raises(NonRetryableVtonError) as excinfo:
+        retry_with_backoff(
+            lambda: p.try_on(_jpg(), _jpg(), "shirt", "upper"),
+            max_retries=3,
+            sleep_fn=lambda _: None,
+        )
+    assert calls == 1
+    assert "ngrok" in str(excinfo.value).lower()
+    assert "404" in str(excinfo.value)
+
+

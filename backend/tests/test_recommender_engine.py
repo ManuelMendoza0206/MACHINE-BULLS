@@ -109,3 +109,33 @@ def test_resultados_ordenados_por_score() -> None:
         0.6 * o["chromatic_score"] + 0.4 * o["embedding_score"] for o in outfits
     ]
     assert scores == sorted(scores, reverse=True)
+
+
+def test_target_aesthetic_normaliza_snake_y_title_case() -> None:
+    """`target_aesthetic='old_money'` debe coincidir con prendas etiquetadas 'Old Money'."""
+    prendas = [
+        {
+            "id": "top-om",
+            "position": "top",
+            "colors": [{"h": 40.0, "s": 20.0, "v": 90.0, "hex": "#e6ddc2", "mass": 1.0}],
+            "embedding": [0.5, 0.5],
+            "aesthetic": "Old Money",
+        },
+        {
+            "id": "bot-om",
+            "position": "bottom",
+            "colors": [{"h": 210.0, "s": 30.0, "v": 25.0, "hex": "#2c3640", "mass": 1.0}],
+            "embedding": [0.5, 0.5],
+            "aesthetic": "Old Money",
+        },
+        {
+            "id": "top-st",
+            "position": "top",
+            "colors": [{"h": 0.0, "s": 80.0, "v": 70.0, "hex": "#b32424", "mass": 1.0}],
+            "embedding": [0.1, 0.9],
+            "aesthetic": "Streetwear",
+        },
+    ]
+    outfits = recommend_outfits(prendas, target_aesthetic="old_money", limit=5)
+    assert len(outfits) == 1
+    assert {g["id"] for g in outfits[0]["garments"]} == {"top-om", "bot-om"}

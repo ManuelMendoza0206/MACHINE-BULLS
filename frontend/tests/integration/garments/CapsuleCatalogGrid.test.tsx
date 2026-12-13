@@ -21,11 +21,12 @@ afterEach(() => {
 });
 
 describe('CapsuleCatalogGrid', () => {
-  it('lists the catalog garments once loaded', async () => {
+  it('lists the catalog garments once loaded without exposing broken status toggles', async () => {
     renderWithProviders(<CapsuleCatalogGrid />);
     expect(await screen.findByText('shirt')).toBeInTheDocument();
     expect(screen.getByText('pants')).toBeInTheDocument();
     expect(screen.getByText('sneakers')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /lavar|limpia/i })).not.toBeInTheDocument();
   });
 
   it('selecting garments updates the floating counter', async () => {
@@ -93,14 +94,7 @@ describe('CapsuleCatalogGrid', () => {
     renderWithProviders(<CapsuleCatalogGrid />);
     await screen.findByText('top');
 
-    for (const label of [
-      'Superiores',
-      'Inferiores',
-      'Vestidos',
-      'Abrigos',
-      'Calzado',
-      'Bolsos',
-    ]) {
+    for (const label of ['Superiores', 'Inferiores', 'Vestidos', 'Abrigos', 'Calzado', 'Bolsos']) {
       expect(screen.getByRole('button', { name: label })).toBeInTheDocument();
     }
 

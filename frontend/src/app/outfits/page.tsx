@@ -27,25 +27,24 @@ export default function OutfitsPage(): JSX.Element {
                 </Badge>
                 <span className="inline-flex items-center gap-1.5 rounded-full bg-accent/10 px-2.5 py-0.5 text-[11px] font-medium text-accent border border-accent/20">
                   <Palette className="h-3 w-3" />
-                  Combinación inteligente
+                  Por color y clima
                 </span>
               </div>
               <h1 className="text-3xl sm:text-4xl font-extrabold tracking-tight text-foreground">
                 Tus conjuntos
               </h1>
               <p className="text-sm sm:text-base text-muted-foreground leading-relaxed max-w-2xl text-pretty">
-                Conjuntos pensados para que tus prendas combinen con estilo, listos para probar
-                sobre tu silueta.
+                Opciones armadas con tu ropa, listas para probarlas en tu foto.
               </p>
             </div>
 
             <div className="hidden md:flex flex-col gap-1.5 rounded-2xl border border-border/60 bg-muted/30 p-3.5 text-xs">
               <span className="font-semibold text-foreground flex items-center gap-1.5">
                 <Sparkles className="h-3.5 w-3.5 text-accent" />
-                Cómo armamos tus conjuntos:
+                En qué nos fijamos:
               </span>
-              <span className="text-muted-foreground">• Armonía en la combinación de colores</span>
-              <span className="text-muted-foreground">• Estilo acorde a la ocasión y tu día</span>
+              <span className="text-muted-foreground">• Qué tan bien combinan los colores</span>
+              <span className="text-muted-foreground">• El estilo y el clima de tu ciudad</span>
             </div>
           </div>
         </BentoCard>

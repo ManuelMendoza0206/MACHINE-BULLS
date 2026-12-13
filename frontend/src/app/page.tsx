@@ -11,27 +11,27 @@ const SAMPLES = [
   { src: '/samples/prenda_camiseta.jpg', label: 'Camiseta', ref: 'P-01' },
   { src: '/samples/prenda_pantalon.jpg', label: 'Pantalón', ref: 'P-02' },
   { src: '/samples/prenda_chaqueta.jpg', label: 'Chaqueta', ref: 'P-03' },
-  { src: '/samples/usuario_canonico.jpg', label: 'Modelo A-Pose', ref: 'M-01' },
-  { src: '/samples/usuario_apose.jpg', label: 'Prueba de pose', ref: 'M-02' },
+  { src: '/samples/usuario_canonico.jpg', label: 'Modelo de frente', ref: 'M-01' },
+  { src: '/samples/usuario_apose.jpg', label: 'Pose de prueba', ref: 'M-02' },
 ] as const;
 
 const STEPS = [
   {
     title: 'Sube tus prendas',
-    body: 'Toma una foto de cada prenda. El sistema quita el fondo y detecta su categoría y colores principales.',
-    data: 'Corte de fondo y detección de color',
+    body: 'Toma una foto de cada prenda. Quitamos el fondo y detectamos el tipo de ropa y sus colores.',
+    data: 'Recorte y color automático',
     Icon: ScanLine,
   },
   {
     title: 'Arma combinaciones',
-    body: 'Revisa el contraste tonal y la compatibilidad entre prendas antes de decidir qué ponerte.',
-    data: 'Armonía de color y estilo',
+    body: 'Revisa qué prendas combinan mejor por color y estilo antes de decidir qué ponerte.',
+    data: 'Contraste y estilo',
     Icon: Palette,
   },
   {
     title: 'Pruébalo en tu foto',
-    body: 'El probador ajusta las prendas sobre tu foto en orden: parte inferior, superior y abrigo.',
-    data: 'Prueba virtual por capas',
+    body: 'Colocamos cada prenda sobre tu foto en orden: primero abajo, luego arriba y al final el abrigo.',
+    data: 'Prueba por capas',
     Icon: Layers,
   },
 ] as const;
@@ -101,7 +101,7 @@ export default function Home(): JSX.Element {
               </span>
               <span className="inline-flex items-center gap-1.5">
                 <CheckCircle2 className="h-3.5 w-3.5 text-accent" />
-                Validación de pose frontal
+                Revisión rápida de postura
               </span>
               <span className="inline-flex items-center gap-1.5">
                 <ShieldCheck className="h-3.5 w-3.5 text-accent" />
@@ -140,7 +140,7 @@ export default function Home(): JSX.Element {
                   Prueba por capas
                 </span>
                 <span className="rounded-full bg-background/90 px-2.5 py-1 text-[11px] text-foreground backdrop-blur-md border border-border/50">
-                  Alineación de postura
+                  Postura frontal
                 </span>
               </div>
               <div className="absolute bottom-3 left-3 right-3 flex items-center justify-between text-xs text-foreground backdrop-blur-md bg-background/85 px-3 py-1.5 rounded-xl border border-border/50 shadow-xs">
@@ -198,13 +198,13 @@ export default function Home(): JSX.Element {
                 Prueba por capas
               </span>
               <span className="rounded-full bg-background/90 px-3 py-1 text-xs font-mono text-foreground backdrop-blur-md border border-border/50">
-                Alineación de postura
+                Postura frontal
               </span>
             </div>
             <div className="absolute bottom-3 left-3 right-3 flex items-center justify-between text-xs font-mono text-foreground backdrop-blur-md bg-background/85 px-3.5 py-2 rounded-2xl border border-border/50 shadow-xs">
               <span className="flex items-center gap-2">
                 <span className="h-2 w-2 rounded-full bg-emerald-500 animate-pulse" />
-                Ajuste sobre tu silueta
+                Ajuste sobre tu foto
               </span>
               <span className="text-accent font-semibold">Hasta 6 prendas</span>
             </div>
@@ -214,8 +214,7 @@ export default function Home(): JSX.Element {
               Probador virtual sobre tu foto
             </h2>
             <p className="text-sm text-muted-foreground leading-relaxed text-pretty">
-              Superpone las prendas respetando la postura de tu cuerpo y el orden de cada capa sin
-              deformar la foto original.
+              Prueba varias prendas juntas respetando tu postura y sin deformar la foto original.
             </p>
           </div>
         </BentoCard>
@@ -233,7 +232,8 @@ export default function Home(): JSX.Element {
               </Badge>
             </div>
             <p className="text-sm text-muted-foreground leading-relaxed mb-4 text-pretty">
-              Evalúa el contraste entre prendas según el círculo cromático y la afinidad de estilo.
+              Mide qué tan bien contrastan los colores y si las prendas comparten un estilo
+              parecido.
             </p>
 
             <div className="grid grid-cols-3 gap-2.5 mb-5">
@@ -285,11 +285,11 @@ export default function Home(): JSX.Element {
               <div className="grid h-10 w-10 place-items-center rounded-2xl bg-accent/10 text-accent">
                 <Layers className="h-5 w-5" />
               </div>
-              <span className="text-xs font-medium text-muted-foreground">Inteligente</span>
+              <span className="text-xs font-medium text-muted-foreground">Autoetiquetado</span>
             </div>
             <h3 className="text-base font-bold text-foreground">Categorización</h3>
             <p className="mt-1.5 text-xs text-muted-foreground leading-relaxed text-pretty">
-              Identifica el tipo de prenda y su estilo a partir de la imagen sin carga manual.
+              Detecta qué prenda es y qué estilo tiene apenas subes la foto.
             </p>
           </div>
           <div className="mt-4 pt-3 border-t border-border/40 text-[11px] font-medium text-accent">
@@ -343,7 +343,7 @@ export default function Home(): JSX.Element {
             Cómo funciona
           </h2>
           <p className="text-sm text-muted-foreground text-pretty">
-            Tres pasos desde las prendas de tu armario hasta la prueba sobre tu silueta.
+            De las fotos de tu ropa a verte con el conjunto puesto en tres pasos.
           </p>
         </div>
 

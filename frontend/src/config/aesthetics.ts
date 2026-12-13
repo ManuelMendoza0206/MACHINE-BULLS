@@ -13,17 +13,17 @@ export const AESTHETIC_CATALOG: Record<string, AestheticMeta> = {
   minimalist: {
     id: 'minimalist',
     label: 'Minimalista',
-    description: 'Cortes limpios, paleta neutra y equilibrio visual.',
+    description: 'Prendas simples en tonos neutros, fáciles de combinar.',
   },
   old_money: {
     id: 'old_money',
     label: 'Clásico / Old Money',
-    description: 'Sastrería discreta, telas nobles y estilo atemporal.',
+    description: 'Sastrería discreta y cortes clásicos que no pasan de moda.',
   },
   streetwear: {
     id: 'streetwear',
     label: 'Urbano / Streetwear',
-    description: 'Siluetas amplias, capas relajadas y toque urbano.',
+    description: 'Prendas amplias y relajadas con aire urbano.',
   },
   formal: {
     id: 'formal',
@@ -33,22 +33,22 @@ export const AESTHETIC_CATALOG: Record<string, AestheticMeta> = {
   elegant: {
     id: 'elegant',
     label: 'Elegante',
-    description: 'Combinaciones refinadas para eventos y salidas.',
+    description: 'Combinaciones arregladas para eventos y salidas.',
   },
   sporty: {
     id: 'sporty',
     label: 'Deportivo',
-    description: 'Comodidad funcional y estética atlética.',
+    description: 'Ropa cómoda pensada para moverse.',
   },
   gorpcore: {
     id: 'gorpcore',
     label: 'Outdoor / Gorpcore',
-    description: 'Prendas técnicas, funcionales y resistentes.',
+    description: 'Prendas técnicas resistentes para exterior y clima cambiante.',
   },
   soft_boy: {
     id: 'soft_boy',
     label: 'Relajado y cálido',
-    description: 'Tejidos suaves, capas ligeras y tonos amigables.',
+    description: 'Tejidos suaves y tonos cálidos en capas ligeras.',
   },
   starboy: {
     id: 'starboy',

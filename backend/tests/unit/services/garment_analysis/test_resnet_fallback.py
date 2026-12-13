@@ -95,3 +95,22 @@ def test_resnet_fallback_direct_inference_returns_valid_structure(sample_image):
         assert "confidence" in item
         assert item["fallback_used"] is True
         assert 0.0 <= item["confidence"] <= 1.0
+
+
+def test_resnet_fallback_does_not_init_untrained_resnet_and_keeps_clip_when_no_checkpoint(sample_image):
+    classifier = ResNetFallbackClassifier(model_path=None)
+    classifier._init_model()
+    assert classifier.is_trained is False
+    assert classifier._model is None
+
+    low_clip_probs = [0.22, 0.20, 0.18, 0.16, 0.14, 0.10]
+    mock_clf = MagicMock()
+    mock_clf.device = "cpu"
+
+    with patch("services.garment_analysis.analyzer.get_classifier", return_value=mock_clf), \
+         patch("ml.models.clip_classifier.ClipClassifier.probs_imagen", return_value=low_clip_probs * 2), \
+         patch("services.garment_analysis.resnet_fallback_classifier.get_resnet_fallback_classifier", return_value=classifier):
+        res = classify_aesthetics(sample_image, top_n=3, confidence_threshold=0.40)
+
+    assert "fallback_used" not in res[0]
+    assert res[0]["aesthetic"] == "casual"

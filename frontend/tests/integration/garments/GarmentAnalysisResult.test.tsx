@@ -103,4 +103,23 @@ describe('GarmentAnalysisResult', () => {
 
     await waitFor(() => expect(screen.getByDisplayValue('shirt')).toBeInTheDocument());
   });
+
+  it('opens the mask editor modal portaled to document.body without card clipping', async () => {
+    detectBlurMock.mockResolvedValue({ isBlurry: false, varianceScore: 500 });
+
+    renderWithProviders(
+      <GarmentAnalysisResult file={file} onConfirmed={vi.fn()} onSettled={vi.fn()} />
+    );
+
+    await waitFor(() => expect(screen.getByDisplayValue('shirt')).toBeInTheDocument());
+    await userEvent.click(screen.getByRole('button', { name: /ajustar bordes/i }));
+
+    const dialog = await screen.findByRole('dialog');
+    expect(dialog.parentElement).toBe(document.body);
+    expect(screen.getByRole('button', { name: /borrador/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /restaurar/i })).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole('button', { name: /cancelar/i }));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
 });

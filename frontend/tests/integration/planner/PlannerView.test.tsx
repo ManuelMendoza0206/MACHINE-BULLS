@@ -22,6 +22,11 @@ afterEach(() => {
   }
 });
 
+function localTodayStr(): string {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
 describe('PlannerView', () => {
   it('renders the 7-day strip and empty state when no plans exist', async () => {
     server.use(http.get('*/api/v1/planner', () => HttpResponse.json([])));
@@ -67,7 +72,7 @@ describe('PlannerView', () => {
     const mockPlan = {
       id: 'plan-12345',
       user_id: 'aaaaaaaa-4567-4891-8901-abcdef123456',
-      planned_date: new Date().toISOString().split('T')[0],
+      planned_date: localTodayStr(),
       garment_ids: ['g-top-1'],
       outfit_id: 'outfit-1',
       occasion: 'Reunión de trabajo',

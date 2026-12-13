@@ -14,7 +14,7 @@ import binascii
 import io
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Depends, HTTPException, UploadFile
+from fastapi import APIRouter, Depends, HTTPException, Response, UploadFile
 from PIL import Image, UnidentifiedImageError
 from sqlalchemy import or_
 from sqlalchemy.orm import Session
@@ -42,9 +42,13 @@ from domain.schemas import (
 from services import storage
 from services.auth import DEMO_USER_EMAIL, get_current_user, get_demo_user
 from services.garment_analysis.analyzer import analyze_garment
-from services.garment_analysis.background_remover import remove_background
+from services.garment_analysis.background_remover import (
+    remove_background,
+    trim_transparent_padding,
+)
 from services.garment_analysis.color_extraction import dominant_colors
 from services.image_upload import read_validated_image
+from services.outfit_cleanup import cleanup_owned_garment_references
 
 __all__ = ["DEMO_USER_EMAIL", "get_current_user", "get_demo_user", "router"]
 
@@ -63,7 +67,7 @@ def upload_garment(
     """Analiza una prenda subida: CLIP (categoria + estetica) + colores."""
     contenido, imagen = read_validated_image(file, "archivo")
 
-    # Remocion de fondo textil (u2net_cloth_seg)
+    # Remocion de fondo de prendas sueltas (isnet-general-use + auto-recorte)
     imagen_procesada = remove_background(imagen)
     buf_proc = io.BytesIO()
     imagen_procesada.save(buf_proc, format="PNG")
@@ -72,7 +76,7 @@ def upload_garment(
     analisis = analyze_garment(imagen_procesada)
 
     rel_orig, _ = storage.save_image(contenido, "garments")
-    rel_proc, _ = storage.save_image(proc_bytes, "garments")
+    rel_proc, _ = storage.save_image(proc_bytes, "garments", ext="png")
 
     garment = Garment(
         id=new_uuid(),
@@ -112,8 +116,9 @@ def upload_garment(
     )
 
 
-def _garment_a_summary(g: Garment) -> GarmentSummary:
+def _garment_a_summary(g: Garment, *, user_id: str | None = None) -> GarmentSummary:
     """Serializa un Garment a GarmentSummary reutilizado en listings y updates."""
+    is_editable = (g.owner_id == user_id) if user_id is not None else (g.owner_id is not None)
     return GarmentSummary(
         id=g.id,
         processed_image_url=storage.url_for(g.processed_image_path),
@@ -123,6 +128,7 @@ def _garment_a_summary(g: Garment) -> GarmentSummary:
         position=g.position,
         status=getattr(g, "status", "AVAILABLE"),
         pattern=getattr(g, "pattern", None),
+        is_editable=is_editable,
     )
 
 
@@ -142,7 +148,7 @@ def list_capsule(
         .all()
     )
 
-    resumen = [_garment_a_summary(g) for g in catalogo]
+    resumen = [_garment_a_summary(g, user_id=user.id) for g in catalogo]
     return CapsuleCatalogResponse(garments=resumen)
 
 
@@ -172,7 +178,7 @@ def update_garment_status(
     session.commit()
     session.refresh(garment)
 
-    return _garment_a_summary(garment)
+    return _garment_a_summary(garment, user_id=user.id)
 
 
 def _decode_base64_png(raw_payload: str) -> tuple[bytes, Image.Image]:
@@ -191,9 +197,35 @@ def _decode_base64_png(raw_payload: str) -> tuple[bytes, Image.Image]:
         img.load()
     except UnidentifiedImageError as exc:
         raise HTTPException(status_code=400, detail="archivo editado no es una imagen valida") from exc
+    trimmed = trim_transparent_padding(img.convert("RGBA"))
     buf = io.BytesIO()
-    img.convert("RGBA").save(buf, format="PNG")
-    return buf.getvalue(), img
+    trimmed.save(buf, format="PNG")
+    return buf.getvalue(), trimmed
+
+
+@router.get("/{garment_id}/cutout")
+def get_garment_cutout(
+    garment_id: str,
+    session: SessionDep,
+    user: UserDep,
+) -> Response:
+    """Sirve los bytes del recorte en mismo origen para el editor de mascara del navegador."""
+    garment = session.get(Garment, garment_id)
+    if garment is None:
+        raise HTTPException(status_code=404, detail="prenda no existe")
+    if garment.owner_id is not None and garment.owner_id != user.id:
+        raise HTTPException(status_code=403, detail="no tienes permiso para ver esta prenda")
+    target_path = garment.processed_image_path or garment.image_path
+    try:
+        data = storage.read_bytes(target_path)
+    except FileNotFoundError as exc:
+        raise HTTPException(status_code=404, detail="imagen recortada no encontrada") from exc
+    media_type = "image/png" if data.startswith(b"\x89PNG\r\n\x1a\n") else "image/jpeg"
+    return Response(
+        content=data,
+        media_type=media_type,
+        headers={"Cache-Control": "private, max-age=300"},
+    )
 
 
 @router.patch("/{garment_id}", response_model=GarmentSummary)
@@ -227,13 +259,13 @@ def update_garment(
 
     if payload.processed_image_base64:
         png_bytes, pil_img = _decode_base64_png(payload.processed_image_base64)
-        rel_proc, _ = storage.save_image(png_bytes, "garments")
+        rel_proc, _ = storage.save_image(png_bytes, "garments", ext="png")
         garment.processed_image_path = rel_proc
         garment.dominant_colors = dominant_colors(pil_img)
 
     session.commit()
     session.refresh(garment)
-    return _garment_a_summary(garment)
+    return _garment_a_summary(garment, user_id=user.id)
 
 
 @router.delete("/{garment_id}")
@@ -264,10 +296,16 @@ def delete_garment(
     if garment.owner_id != user.id:
         raise HTTPException(status_code=403, detail="no tienes permiso para eliminar esta prenda")
 
-    session.query(OutfitGarment).filter(OutfitGarment.garment_id == garment_id).delete()
-    session.query(GarmentOwnership).filter(GarmentOwnership.garment_id == garment_id).delete()
+    orig_path = garment.image_path
+    proc_path = garment.processed_image_path
+    cleanup_owned_garment_references(session, user.id, garment_id)
     session.delete(garment)
     session.commit()
+
+    if orig_path:
+        storage.delete_file(orig_path)
+    if proc_path and proc_path != orig_path:
+        storage.delete_file(proc_path)
     return {"deleted": True, "id": garment_id}
 
 
@@ -302,7 +340,7 @@ def list_garments(
         query = query.filter(Garment.status == status)
 
     garments = query.order_by(Garment.created_at.desc()).all()
-    return GarmentsListResponse(garments=[_garment_a_summary(g) for g in garments])
+    return GarmentsListResponse(garments=[_garment_a_summary(g, user_id=user.id) for g in garments])
 
 
 @router.get("/analytics", response_model=WardrobeAnalyticsResponse)

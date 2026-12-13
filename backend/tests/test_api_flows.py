@@ -60,7 +60,9 @@ def _esperar_job_terminal(client: Any, job_id: str, timeout_s: float = 5.0) -> d
 def test_health(client: Any) -> None:
     r = client.get("/health")
     assert r.status_code == 200
-    assert r.json()["status"] == "ok"
+    body = r.json()
+    assert body["status"] == "ok"
+    assert body["clip_model"]
 
 
 def test_me_devuelve_identidad_del_mvp(client: Any) -> None:
@@ -126,6 +128,48 @@ def test_list_garments_devuelve_prendas_propias(client: Any) -> None:
     item = next(g for g in r.json()["garments"] if g["id"] == j["garment_id"])
     assert item["dominant_aesthetic"] == "casual"
     assert item["processed_image_url"].startswith("http")
+    assert item["is_editable"] is True
+
+
+def test_list_garments_marks_adopted_capsule_not_editable_and_analytics_allows_null_position(
+    client: Any,
+) -> None:
+    from db.session import SessionLocal
+    from domain.models import Garment, GarmentOwnership, new_uuid
+    from services.auth import get_demo_user
+
+    session = SessionLocal()
+    try:
+        demo = get_demo_user(session)
+        cap = Garment(
+            id=new_uuid(),
+            owner_id=None,
+            category="accessory",
+            position=None,
+            image_path="capsule/acc.png",
+            processed_image_path="capsule/acc.png",
+            dominant_colors=[{"hex": "#222222", "h": 0, "s": 0, "v": 13}],
+            top_aesthetics=[{"aesthetic": "minimalist", "confidence": 0.9}],
+        )
+        session.add(cap)
+        session.flush()
+        session.add(
+            GarmentOwnership(id=new_uuid(), user_id=demo.id, garment_id=cap.id, source="capsule")
+        )
+        session.commit()
+        cap_id = cap.id
+    finally:
+        session.close()
+
+    r = client.get("/api/v1/garments")
+    assert r.status_code == 200
+    item = next(g for g in r.json()["garments"] if g["id"] == cap_id)
+    assert item["is_editable"] is False
+
+    r_analytics = client.get("/api/v1/garments/analytics")
+    assert r_analytics.status_code == 200
+    unworn = next(g for g in r_analytics.json()["unworn_garments"] if g["id"] == cap_id)
+    assert unworn["position"] is None
 
 
 def test_patch_y_delete_garment_propio_y_capsula(client: Any) -> None:
@@ -161,6 +205,12 @@ def test_patch_y_delete_garment_propio_y_capsula(client: Any) -> None:
     assert patched["pattern"] == "plaid"
     assert patched["processed_image_url"] != uploaded["processed_image_url"]
 
+    r_cutout = client.get(f"/api/v1/garments/{gid}/cutout")
+    assert r_cutout.status_code == 200
+    assert r_cutout.headers["content-type"] == "image/png"
+    assert r_cutout.content.startswith(b"\x89PNG\r\n\x1a\n")
+    assert client.get("/api/v1/garments/no-existe/cutout").status_code == 404
+
     # Prenda capsula global adoptada: DELETE desvincula ownership sin borrar la capsula
     session = SessionLocal()
     try:
@@ -191,11 +241,48 @@ def test_patch_y_delete_garment_propio_y_capsula(client: Any) -> None:
     # Pero ya no aparece en /api/v1/garments del usuario
     assert all(g["id"] != cap_id for g in client.get("/api/v1/garments").json()["garments"])
 
-    # Eliminar prenda propia la borra definitivamente
+    # Preparar outfit y plan manual apuntando a la prenda antes de borrarla
+    session = SessionLocal()
+    try:
+        from datetime import date
+
+        from domain.models import Outfit, OutfitGarment, OutfitPlan
+
+        demo = get_demo_user(session)
+        orphan_outfit = Outfit(id=new_uuid(), user_id=demo.id, aesthetic="casual")
+        session.add(orphan_outfit)
+        session.flush()
+        session.add(OutfitGarment(outfit_id=orphan_outfit.id, garment_id=gid, position="top", layer_index=0))
+        plan = OutfitPlan(
+            id=new_uuid(),
+            user_id=demo.id,
+            outfit_id=orphan_outfit.id,
+            garment_ids=[gid],
+            planned_date=date(2026, 12, 11),
+            status="PLANNED",
+        )
+        session.add(plan)
+        session.commit()
+        orphan_outfit_id = orphan_outfit.id
+        plan_id = plan.id
+    finally:
+        session.close()
+
+    # Eliminar prenda propia la borra definitivamente y limpia outfits vacios / planes
     r_del_own = client.delete(f"/api/v1/garments/{gid}")
     assert r_del_own.status_code == 200
     assert all(g["id"] != gid for g in client.get("/api/v1/garments").json()["garments"])
     assert client.patch(f"/api/v1/garments/{gid}", json={"category": "x"}).status_code == 404
+    assert client.get(f"/api/v1/outfits/{orphan_outfit_id}").status_code == 404
+
+    session = SessionLocal()
+    try:
+        updated_plan = session.get(OutfitPlan, plan_id)
+        assert updated_plan is not None
+        assert updated_plan.outfit_id is None
+        assert updated_plan.garment_ids == []
+    finally:
+        session.close()
 
 
 def test_adopt_es_idempotente_con_409(client: Any) -> None:
@@ -262,6 +349,36 @@ def test_get_outfit_por_id(client: Any, demo_user_id: str) -> None:
 
 def test_get_outfit_inexistente_da_404(client: Any) -> None:
     assert client.get("/api/v1/outfits/no-existe").status_code == 404
+
+
+def test_delete_outfit_borra_outfit_y_preserva_vton_job(client: Any, demo_user_id: str) -> None:
+    """DELETE /outfits/{id} elimina el outfit y preserva el historial VTON desvinculando outfit_id."""
+    _upload(client, nombre="remera")
+    _upload(client, nombre="pantalon", color=(200, 30, 30))
+    r = client.post("/api/v1/outfits/recommend", json={"user_id": demo_user_id})
+    outfit_id = r.json()["outfits"][0]["outfit_id"]
+
+    # Registrar feedback y job VTON asociado
+    fb = client.post(f"/api/v1/outfits/{outfit_id}/feedback", json={"rating": 1})
+    assert fb.status_code == 200
+    nombre, buf = _jpg_bytes(color=(200, 180, 160), nombre="persona")
+    rv = client.post(
+        "/api/v1/vton/try-on",
+        data={"outfit_id": outfit_id},
+        files={"user_image": (nombre, buf, "image/jpeg")},
+    )
+    assert rv.status_code == 200
+    job_id = rv.json()["job_id"]
+    _esperar_job_terminal(client, job_id)
+
+    del_res = client.delete(f"/api/v1/outfits/{outfit_id}")
+    assert del_res.status_code == 200, del_res.text
+    assert del_res.json() == {"deleted": True, "id": outfit_id}
+
+    assert client.get(f"/api/v1/outfits/{outfit_id}").status_code == 404
+    assert client.delete(f"/api/v1/outfits/{outfit_id}").status_code == 404
+    # El job VTON sigue accesible tras borrar el outfit
+    assert client.get(f"/api/v1/vton/status/{job_id}").status_code == 200
 
 
 def test_vton_flujo_completo_mock(client: Any, demo_user_id: str) -> None:

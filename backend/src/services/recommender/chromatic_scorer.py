@@ -18,6 +18,7 @@ funcion se reemplaza por el scoring con embedding aprendido; la interfaz
 
 from __future__ import annotations
 
+import colorsys
 import math
 from typing import Any
 
@@ -35,8 +36,42 @@ def _distancia_hue(a: float, b: float) -> float:
     return min(d, 360.0 - d)
 
 
+def _resolve_hsv(color: dict[str, Any]) -> tuple[float, float, float]:
+    """Extrae (h, s, v) tolerando entradas legacy con solo hex o rgb."""
+    if all(k in color and color[k] is not None for k in ("h", "s", "v")):
+        return float(color["h"]), float(color["s"]), float(color["v"])
+
+    rgb = color.get("rgb")
+    if isinstance(rgb, (list, tuple)) and len(rgb) == 3:
+        r, g, b = (max(0.0, min(255.0, float(c))) for c in rgb)
+        h, s, v = colorsys.rgb_to_hsv(r / 255.0, g / 255.0, b / 255.0)
+        return h * 360.0, s * 100.0, v * 100.0
+
+    hex_str = color.get("hex")
+    if isinstance(hex_str, str) and len(hex_str) == 7 and hex_str.startswith("#"):
+        try:
+            r = int(hex_str[1:3], 16)
+            g = int(hex_str[3:5], 16)
+            b = int(hex_str[5:7], 16)
+            h, s, v = colorsys.rgb_to_hsv(r / 255.0, g / 255.0, b / 255.0)
+            return h * 360.0, s * 100.0, v * 100.0
+        except ValueError:
+            pass
+
+    return 0.0, 0.0, 50.0
+
+
+def _color_mass(color: dict[str, Any]) -> float:
+    if color.get("mass") is not None:
+        return float(color["mass"])
+    if color.get("percentage") is not None:
+        return max(0.0, min(1.0, float(color["percentage"]) / 100.0))
+    return 0.5
+
+
 def _es_neutral(color: dict[str, Any]) -> bool:
-    return color["s"] < _SAT_NEUTRO
+    _, s, _ = _resolve_hsv(color)
+    return s < _SAT_NEUTRO
 
 
 def _armonia_hue(h1: float, h2: float) -> float:
@@ -81,13 +116,16 @@ def score_pair(
     total_peso = 0.0
     acum = 0.0
     for ca in colors_a:
+        ha, sa, va = _resolve_hsv(ca)
+        ma = _color_mass(ca)
         for cb in colors_b:
-            peso = ca.get("mass", 0.5) * cb.get("mass", 0.5)
-            if _es_neutral(ca) or _es_neutral(cb):
+            hb, sb, vb = _resolve_hsv(cb)
+            peso = ma * _color_mass(cb)
+            if sa < _SAT_NEUTRO or sb < _SAT_NEUTRO:
                 sub = 0.85
             else:
-                hue = _armonia_hue(ca["h"], cb["h"])
-                valor = _valor_contraste(ca["v"], cb["v"])
+                hue = _armonia_hue(ha, hb)
+                valor = _valor_contraste(va, vb)
                 sub = 0.75 * hue + 0.25 * valor
             acum += sub * peso
             total_peso += peso
@@ -103,7 +141,7 @@ def score_outfit(garments: list[dict[str, Any]]) -> float:
     scores = []
     for i in range(len(garments)):
         for j in range(i + 1, len(garments)):
-            scores.append(score_pair(garments[i]["colors"], garments[j]["colors"]))
+            scores.append(score_pair(garments[i].get("colors") or [], garments[j].get("colors") or []))
     return min(1.0, max(0.0, sum(scores) / len(scores)))
 
 
