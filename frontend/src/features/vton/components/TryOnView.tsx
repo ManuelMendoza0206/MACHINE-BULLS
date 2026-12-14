@@ -27,9 +27,19 @@ import {
 } from '@/features/vton/lib/checkCachedVtonResult';
 import { mapStatusToUserMessage } from '@/lib/api/mapStatusToUserMessage';
 import { ApiError } from '@/lib/errors';
+import { rotateImageFile } from '@/lib/vision/transformImage';
 import type { OutfitPosition } from '@/schemas/api/outfits';
 import type { VtonGarmentLayer } from '@/schemas/api/vton';
-import { CheckCircle2, Layers, Lock, RefreshCw, ShieldAlert, Upload } from 'lucide-react';
+import {
+  CheckCircle2,
+  Layers,
+  Lock,
+  RefreshCw,
+  RotateCcw,
+  RotateCw,
+  ShieldAlert,
+  Upload,
+} from 'lucide-react';
 
 const POSITION_LABEL: Record<OutfitPosition, string> = {
   top: 'Parte superior',
@@ -181,6 +191,7 @@ export function TryOnView(): JSX.Element {
 
   const [file, setFile] = useState<File | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
+  const [isRotating, setIsRotating] = useState<boolean>(false);
   const [wantsCustomPhoto, setWantsCustomPhoto] = useState<boolean>(false);
   const [canonicalSelected, setCanonicalSelected] = useState<boolean>(false);
   const [phase, setPhase] = useState<Phase>('idle');
@@ -409,12 +420,28 @@ export function TryOnView(): JSX.Element {
   const handleFiles = (files: File[]): void => {
     const first = files[0];
     if (!first) return;
-    if (previewUrl) URL.revokeObjectURL(previewUrl);
+    if (previewUrl && previewUrl.startsWith('blob:')) URL.revokeObjectURL(previewUrl);
     setCanonicalSelected(false);
     setFile(first);
     setPreviewUrl(URL.createObjectURL(first));
     setWantsCustomPhoto(true);
     setCreateError(null);
+  };
+
+  const handleRotatePhoto = async (deltaDegrees: number): Promise<void> => {
+    if (!file || isRotating || phase === 'processing') return;
+    setIsRotating(true);
+    setCreateError(null);
+    try {
+      const rotated = await rotateImageFile(file, deltaDegrees);
+      if (previewUrl && previewUrl.startsWith('blob:')) URL.revokeObjectURL(previewUrl);
+      setFile(rotated);
+      setPreviewUrl(URL.createObjectURL(rotated));
+    } catch {
+      setCreateError('No pudimos rotar la imagen. Intenta de nuevo.');
+    } finally {
+      setIsRotating(false);
+    }
   };
 
   const selectCanonicalPhoto = (): void => {
@@ -817,9 +844,39 @@ export function TryOnView(): JSX.Element {
                         Usar otra foto (solo esta vez)
                       </Button>
                     ) : (
-                      <Button type="button" variant="secondary" size="sm" onClick={resetPhoto}>
-                        Cambiar foto
-                      </Button>
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        {file && (
+                          <>
+                            <Button
+                              type="button"
+                              variant="outline"
+                              size="sm"
+                              disabled={isRotating || phase === 'processing'}
+                              onClick={() => void handleRotatePhoto(-90)}
+                              aria-label="Rotar foto 90 grados a la izquierda"
+                              className="gap-1 px-2.5 text-xs"
+                            >
+                              <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+                              <span>-90°</span>
+                            </Button>
+                            <Button
+                              type="button"
+                              variant="outline"
+                              size="sm"
+                              disabled={isRotating || phase === 'processing'}
+                              onClick={() => void handleRotatePhoto(90)}
+                              aria-label="Rotar foto 90 grados a la derecha"
+                              className="gap-1 px-2.5 text-xs"
+                            >
+                              <RotateCw className="h-3.5 w-3.5" aria-hidden="true" />
+                              <span>+90°</span>
+                            </Button>
+                          </>
+                        )}
+                        <Button type="button" variant="secondary" size="sm" onClick={resetPhoto}>
+                          Cambiar foto
+                        </Button>
+                      </div>
                     )}
                     <Link
                       href="/profile"

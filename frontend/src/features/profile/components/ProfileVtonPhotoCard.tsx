@@ -1,8 +1,18 @@
 'use client';
 
-import { useRef, useState, type JSX } from 'react';
+import { useEffect, useRef, useState, type JSX } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { Camera, CheckCircle2, Loader2, Lock, ShieldAlert, Trash2, Upload } from 'lucide-react';
+import {
+  Camera,
+  CheckCircle2,
+  Loader2,
+  Lock,
+  RotateCcw,
+  RotateCw,
+  ShieldAlert,
+  Trash2,
+  Upload,
+} from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -13,6 +23,7 @@ import { PhotoConsentGate } from '@/features/garments/components/PhotoConsentGat
 import { deleteDefaultVtonPhoto, uploadDefaultVtonPhoto } from '@/features/profile/api/vtonPhoto';
 import { mapStatusToUserMessage } from '@/lib/api/mapStatusToUserMessage';
 import { ApiError } from '@/lib/errors';
+import { rotateImageFile } from '@/lib/vision/transformImage';
 
 function describeUploadError(error: unknown): string {
   if (error instanceof ApiError) {
@@ -30,11 +41,27 @@ export function ProfileVtonPhotoCard(): JSX.Element {
   const { data: me } = useMe();
   const replaceInputRef = useRef<HTMLInputElement>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [pendingFile, setPendingFile] = useState<File | null>(null);
+  const [pendingPreviewUrl, setPendingPreviewUrl] = useState<string | null>(null);
+  const [isRotating, setIsRotating] = useState<boolean>(false);
+
+  useEffect(() => {
+    return () => {
+      if (pendingPreviewUrl) URL.revokeObjectURL(pendingPreviewUrl);
+    };
+  }, [pendingPreviewUrl]);
+
+  const clearPending = (): void => {
+    if (pendingPreviewUrl) URL.revokeObjectURL(pendingPreviewUrl);
+    setPendingFile(null);
+    setPendingPreviewUrl(null);
+  };
 
   const uploadMutation = useMutation({
     mutationFn: (file: File) => uploadDefaultVtonPhoto(file),
     onSuccess: updatedMe => {
       setErrorMsg(null);
+      clearPending();
       queryClient.setQueryData(['me'], updatedMe);
       void queryClient.invalidateQueries({ queryKey: ['canonical-photo'] });
       toast.success('Foto guardada como predeterminada para tus pruebas.');
@@ -65,11 +92,29 @@ export function ProfileVtonPhotoCard(): JSX.Element {
     const file = files[0];
     if (!file) return;
     setErrorMsg(null);
-    uploadMutation.mutate(file);
+    if (pendingPreviewUrl) URL.revokeObjectURL(pendingPreviewUrl);
+    setPendingFile(file);
+    setPendingPreviewUrl(URL.createObjectURL(file));
+  };
+
+  const handleRotatePending = async (deltaDegrees: number): Promise<void> => {
+    if (!pendingFile || isRotating || uploadMutation.isPending) return;
+    setIsRotating(true);
+    setErrorMsg(null);
+    try {
+      const rotated = await rotateImageFile(pendingFile, deltaDegrees);
+      if (pendingPreviewUrl) URL.revokeObjectURL(pendingPreviewUrl);
+      setPendingFile(rotated);
+      setPendingPreviewUrl(URL.createObjectURL(rotated));
+    } catch {
+      setErrorMsg('No pudimos rotar la imagen. Intenta con otro archivo.');
+    } finally {
+      setIsRotating(false);
+    }
   };
 
   const defaultPhotoUrl = me?.default_vton_photo_url ?? null;
-  const isBusy = uploadMutation.isPending || deleteMutation.isPending;
+  const isBusy = uploadMutation.isPending || deleteMutation.isPending || isRotating;
 
   return (
     <Card className="rounded-3xl border border-border/80 bg-background/85 shadow-sm p-6 sm:p-7 space-y-5">
@@ -98,7 +143,78 @@ export function ProfileVtonPhotoCard(): JSX.Element {
 
       <PhotoConsentGate variant="vton">
         <div className="space-y-4">
-          {defaultPhotoUrl ? (
+          {pendingFile && pendingPreviewUrl ? (
+            <div className="grid grid-cols-1 sm:grid-cols-[200px_1fr] gap-5 items-center">
+              <div className="relative aspect-[3/4] w-full max-w-[200px] overflow-hidden rounded-2xl border border-border bg-muted/50 mx-auto sm:mx-0">
+                {/* eslint-disable-next-line @next/next/no-img-element -- vista previa local */}
+                <img
+                  src={pendingPreviewUrl}
+                  alt="Vista previa de tu foto para el probador virtual"
+                  className="h-full w-full object-contain"
+                />
+              </div>
+              <div className="space-y-3">
+                <p className="text-sm font-semibold text-foreground">
+                  Ajusta la orientación antes de guardar
+                </p>
+                <p className="text-xs text-muted-foreground leading-relaxed">
+                  Verifica que aparezcas derecho y de frente antes de validar la postura.
+                </p>
+                <div className="flex flex-wrap gap-2">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    disabled={isBusy}
+                    onClick={() => void handleRotatePending(-90)}
+                    aria-label="Rotar foto 90 grados a la izquierda"
+                    className="rounded-full text-xs gap-1.5"
+                  >
+                    <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>Rotar -90°</span>
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    disabled={isBusy}
+                    onClick={() => void handleRotatePending(90)}
+                    aria-label="Rotar foto 90 grados a la derecha"
+                    className="rounded-full text-xs gap-1.5"
+                  >
+                    <RotateCw className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>Rotar +90°</span>
+                  </Button>
+                </div>
+                <div className="flex flex-wrap gap-2 pt-1">
+                  <Button
+                    type="button"
+                    size="sm"
+                    disabled={isBusy}
+                    onClick={() => uploadMutation.mutate(pendingFile)}
+                    className="rounded-full text-xs gap-1.5"
+                  >
+                    {uploadMutation.isPending ? (
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+                    ) : (
+                      <Upload className="h-3.5 w-3.5" aria-hidden="true" />
+                    )}
+                    <span>{uploadMutation.isPending ? 'Validando postura…' : 'Guardar foto'}</span>
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    disabled={isBusy}
+                    onClick={clearPending}
+                    className="rounded-full text-xs"
+                  >
+                    Cancelar
+                  </Button>
+                </div>
+              </div>
+            </div>
+          ) : defaultPhotoUrl ? (
             <div className="grid grid-cols-1 sm:grid-cols-[200px_1fr] gap-5 items-center">
               <div className="relative aspect-[3/4] w-full max-w-[200px] overflow-hidden rounded-2xl border border-border bg-muted/50 mx-auto sm:mx-0">
                 {/* eslint-disable-next-line @next/next/no-img-element -- URL del backend o blob */}
