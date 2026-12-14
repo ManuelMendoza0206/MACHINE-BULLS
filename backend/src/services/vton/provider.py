@@ -274,7 +274,10 @@ class HttpVtonProvider:
             )
 
         payload = {
-            "garm_img": _data_uri(garment_image),
+            # CatVTON recibe las prendas del armario como PNG con alfa tras
+            # remove_background(). Aplanarlas sobre blanco evita que los
+            # colores RGB ocultos bajo la transparencia contaminen la prenda.
+            "garm_img": _catvton_garment_data_uri(garment_image),
             "human_img": _data_uri(human_image),
             "garment_des": garment_description,
             "category": category,
@@ -389,6 +392,43 @@ class MockVtonProvider:
 def _data_uri(content: bytes) -> str:
     """Data URI base64 que Replicate acepta como input de imagen."""
     return "data:image/jpeg;base64," + base64.b64encode(content).decode("ascii")
+
+
+def _catvton_garment_data_uri(content: bytes) -> str:
+    """Serializa la prenda correctamente y aplana su transparencia sobre blanco.
+
+    El servidor CatVTON convierte los data-URI a RGB. Si recibe un PNG con alfa
+    sin aplanar, esa conversión expone los RGB ocultos del fondo eliminado y
+    esos píxeles pueden confundir la silueta, sobre todo en prendas grandes.
+    """
+    try:
+        with Image.open(io.BytesIO(content)) as source:
+            source_format = source.format
+            image = source.copy()
+            has_transparency = (
+                "A" in image.getbands() or "transparency" in image.info
+            )
+            has_visible_transparency = (
+                has_transparency
+                and image.convert("RGBA").getchannel("A").getextrema()[0] < 255
+            )
+            if has_visible_transparency:
+                foreground = image.convert("RGBA")
+                background = Image.new("RGBA", foreground.size, (255, 255, 255, 255))
+                image = Image.alpha_composite(background, foreground).convert("RGB")
+                output_format = "PNG"
+            else:
+                output_format = source_format or "PNG"
+            mime_type = Image.MIME.get(output_format, "image/png")
+            buffer = io.BytesIO()
+            image.save(buffer, format=output_format)
+    except (OSError, ValueError):
+        # Mantiene compatibilidad con proveedores HTTP que aceptan bytes opacos
+        # y con dobles de prueba que no contienen una imagen decodificable.
+        return _data_uri(content)
+
+    encoded = base64.b64encode(buffer.getvalue()).decode("ascii")
+    return f"data:{mime_type};base64,{encoded}"
 
 
 def _first_output_url(output: Any) -> str | None:

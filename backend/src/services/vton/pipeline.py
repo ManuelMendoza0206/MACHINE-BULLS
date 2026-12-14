@@ -10,8 +10,8 @@ El flujo del MVP:
 3. `run_job` itera las capas del outfit de abajo hacia arriba, encadenando la
    salida de cada try-on como entrada de la siguiente (asi el resultado final
    trae todas las prendas). Guarda cada resultado en storage y actualiza el
-   job. Cada capa ademas pide su `mask_type` CatVTON (inner/outer/lower/
-   overall/upper) para que el masker proteja las capas ya compuestas.
+   job. Cada capa ademas pide su `mask_type` CatVTON (inner/lower/overall/
+   upper) para que el masker proteja las capas ya compuestas.
 
 IDM-VTON/CatVTON no soportan footwear ni bag: esas capas se skipean con log. Si el
 outfit quedara sin capas soportables, el job falla con mensaje claro.
@@ -20,7 +20,11 @@ outfit quedara sin capas soportables, el job falla con mensaje claro.
 from __future__ import annotations
 
 import logging
+import io
 import traceback
+
+import numpy as np
+from PIL import Image
 
 from db.session import SessionLocal
 from domain.enums import STAGE_TO_STATUS, VtonJobStatus, VtonStage
@@ -136,10 +140,19 @@ def _procesar(
         categoria = _categoria_vton(posicion)
         mask_type = _mask_type_para(posicion, capas[i + 1 :])
         prenda_bytes = storage.read_bytes(garment.processed_image_path)
+        variante_prenda = "processed"
+        if provider.name == "http":
+            try:
+                original_prenda = storage.read_bytes(garment.image_path)
+                if _fondo_blanco_uniforme(original_prenda):
+                    prenda_bytes = original_prenda
+                    variante_prenda = "original-white-background"
+            except FileNotFoundError:
+                pass
         descripcion = _descripcion(garment)
         logger.info(
-            "VTON job %s: capa %d/%d (%s -> %s, mask=%s) con %s",
-            job.id, i + 1, len(capas), posicion, categoria, mask_type, provider.name,
+            "VTON job %s: capa %d/%d (%s -> %s, mask=%s, garment=%s) con %s",
+            job.id, i + 1, len(capas), posicion, categoria, mask_type, variante_prenda, provider.name,
         )
         cb = get_circuit_breaker(provider.name)
         cb.check_call()
@@ -169,6 +182,39 @@ def _procesar(
     _set_stage(session, job, VtonStage.UPLOADING)
     relativo, _url = storage.save_image(resultado, "vton")
     return relativo
+
+
+def _fondo_blanco_uniforme(image_bytes: bytes) -> bool:
+    """True si los bordes son blancos y uniformes como las referencias oficiales.
+
+    Para esas fotos CatVTON recibe el RGB original y conserva texturas, letras y
+    costuras que rembg puede suavizar. En fondos de color o complejos se usa la
+    versión segmentada del armario.
+    """
+    try:
+        with Image.open(io.BytesIO(image_bytes)) as source:
+            image = source.convert("RGB")
+            image.thumbnail((96, 96))
+            pixels = np.asarray(image, dtype=np.uint8)
+    except (OSError, ValueError):
+        return False
+
+    border = max(2, min(pixels.shape[0], pixels.shape[1]) // 20)
+    edge_pixels = np.concatenate(
+        (
+            pixels[:border].reshape(-1, 3),
+            pixels[-border:].reshape(-1, 3),
+            pixels[:, :border].reshape(-1, 3),
+            pixels[:, -border:].reshape(-1, 3),
+        ),
+        axis=0,
+    ).astype(np.float32)
+    median = np.median(edge_pixels, axis=0)
+    return bool(
+        median.mean() >= 220
+        and float(median.max() - median.min()) <= 32
+        and float(np.abs(edge_pixels - median).mean()) <= 16
+    )
 
 
 def _capas_del_job(session, job: VtonJob) -> list[tuple[Garment, str]]:
@@ -202,8 +248,11 @@ def _categoria_vton(posicion: str) -> str:
 
 # Tipos de agnostic-mask que AutoMasker de CatVTON entiende (model/cloth_masker.py):
 #   inner  -> vestir region superior PROTEGIENDO la ropa que ya queda por encima
-#   outer  -> capa exterior: protege lo prenda-vestido del compuesto anterior
-#   lower / overall / upper -> casos de capa unica (idem al flujo clasico)
+#   lower / overall / upper -> casos de capa clasica
+# `outer` existe en CatVTON pero su mascara protege `Upper-clothes`, por lo que
+# al aplicarla sobre un compuesto con remera deja casi toda la zona sin inpainting
+# (o dispara el safety checker). Para la capa exterior usamos `upper`: reemplaza
+# la zona superior y la chaqueta queda visible encima del top anterior.
 _ACTUALIZA_TORSO = ("top", "outerwear")
 
 
@@ -211,17 +260,17 @@ def _mask_type_para(posicion: str, capas_despues: list[tuple[Garment, str]]) -> 
     """Mascara CatVTON para esta capa dado lo que viene despues en la cadena.
 
     El compuesto iterativo exige distinguir la prenda interior de la exterior:
-    una remera bajo una chaqueta NO puede pedir mask `upper` (borraria/reemplazaria
-    la zona) — con `inner` el masker protege lo exterior (aunque todavia no exista
-    en el compuesto, es inofensivo) y con `outer` al reves. Ver docstring del
-    spec vton-pipeline y el comentario del server de CatVTON.
+    una remera bajo una chaqueta usa `inner` para proteger la futura capa
+    exterior (aunque todavia no exista en el compuesto, es inofensivo). La
+    chaqueta final usa `upper`: es la mascara clasica que si reemplaza la zona
+    superior y deja la prenda exterior visible en el resultado.
     """
     if posicion == "dress":
         return "overall"
     if posicion == "bottom":
         return "lower"
     if posicion == "outerwear":
-        return "outer"
+        return "upper"
     # top: hay capas de torso despues? -> interior; si es el ultimo torso -> upper
     hay_torso_despues = any(pos in _ACTUALIZA_TORSO for _, pos in capas_despues)
     return "inner" if hay_torso_despues else "upper"
