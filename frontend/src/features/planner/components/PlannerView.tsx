@@ -14,6 +14,7 @@ import {
   WashingMachine,
 } from 'lucide-react';
 import { PageHeader } from '@/components/shell/PageHeader';
+import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { useMe } from '@/features/auth/hooks/useMe';
 import {
   confirmOutfitPlan,
@@ -65,6 +66,8 @@ export function PlannerView(): React.JSX.Element {
   // Modal para agendar nuevo plan
   const [isModalOpen, setIsModalOpen] = useState<boolean>(false);
   const [isPackingOpen, setIsPackingOpen] = useState<boolean>(false);
+  const [pendingDeletePlanId, setPendingDeletePlanId] = useState<string | null>(null);
+  const [isDeletingPlan, setIsDeletingPlan] = useState<boolean>(false);
   const [selectedDate, setSelectedDate] = useState<string>(getNext7Days()[0] ?? '');
   const [selectedOccasion, setSelectedOccasion] = useState<string>('Casual');
   const [selectedGarmentIds, setSelectedGarmentIds] = useState<string[]>([]);
@@ -188,16 +191,20 @@ export function PlannerView(): React.JSX.Element {
     });
   }
 
-  async function handleDeletePlan(planId: string) {
-    if (!window.confirm('¿Quieres cancelar este conjunto agendado?')) return;
+  async function handleConfirmDeletePlan() {
+    if (!pendingDeletePlanId) return;
     setActionError(null);
+    setIsDeletingPlan(true);
     try {
-      await deleteOutfitPlan(planId);
+      await deleteOutfitPlan(pendingDeletePlanId);
       setSuccessMessage('Plan cancelado.');
       setTimeout(() => setSuccessMessage(null), 2500);
+      setPendingDeletePlanId(null);
       await refreshPlannerData();
     } catch (err: unknown) {
       setActionError(err instanceof Error ? err.message : 'Error al cancelar plan.');
+    } finally {
+      setIsDeletingPlan(false);
     }
   }
 
@@ -385,7 +392,8 @@ export function PlannerView(): React.JSX.Element {
                             )}
 
                             <button
-                              onClick={() => handleDeletePlan(plan.id)}
+                              type="button"
+                              onClick={() => setPendingDeletePlanId(plan.id)}
                               className="inline-flex items-center justify-center gap-1 text-[11px] text-muted-foreground/80 hover:text-destructive transition mt-1"
                             >
                               <Trash2 className="h-3.5 w-3.5" />
@@ -537,6 +545,17 @@ export function PlannerView(): React.JSX.Element {
           setTimeout(() => setSuccessMessage(null), 4000);
           await refreshPlannerData();
         }}
+      />
+
+      <ConfirmDialog
+        open={pendingDeletePlanId !== null}
+        title="Cancelar conjunto agendado"
+        description="¿Seguro que quieres cancelar este conjunto agendado?"
+        confirmLabel="Cancelar plan"
+        cancelLabel="Volver"
+        isLoading={isDeletingPlan}
+        onCancel={() => setPendingDeletePlanId(null)}
+        onConfirm={() => void handleConfirmDeletePlan()}
       />
     </div>
   );
