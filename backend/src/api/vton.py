@@ -86,7 +86,7 @@ async def create_try_on(
 
         pose = validate_apose(contenido)
         if not pose.ok:
-            raise HTTPException(status_code=422, detail=f"A-Pose invalida: {pose.reason}")
+            raise HTTPException(status_code=422, detail=f"No se pudo validar la foto para el probador: {pose.reason}")
         rel_humano, _ = storage.save_image(contenido, f"humans/{user.id}")
     elif use_canonical or (user.canonical_consent and user.canonical_photo_path):
         if not user.canonical_consent or not user.canonical_photo_path:

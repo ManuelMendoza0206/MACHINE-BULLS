@@ -1,19 +1,8 @@
-"""Validacion de A-Pose del protocolo de entrada (4.1.5 del product goal).
+"""Control ligero de legibilidad de persona para el probador virtual.
 
-Mandato del MVP: la foto del usuario debe venir en A-Pose (brazos ~45, piernas
-separadas, frontal) antes de gastar GPU en inferencia VTON. MediaPipe
-PoseLandmarker (`pose_landmarker_full.task`, commiteado en la raiz del repo)
-valida que:
-    1. hay exactamente 1 persona detectable,
-    2. los landmarks necesarios son visibles (shoulders/hips/elbows/wrists/
-       knees/ankles),
-    3. el cuerpo esta vertical (shoulders arriba de hips),
-    4. los brazos cuelgan sin pegarse al torso (>=8, <=60) y con codo recto,
-    5. las piernas estan separadas.
-
-Es una validacion de entrada, no de calidad: rechaza capturas que romperian la
-alineacion geometrica del garment warping. Devuelve razon en espanol para el
-error del job / detail HTTP.
+CatVTON crea su propia mascara con DensePose y SCHP y no consume pose-map como
+condicion. Solo se rechazan fotos sin persona o sin torso reconocible; la pose
+ideal y la visibilidad de piernas ya no son requisitos de entrada.
 """
 
 from __future__ import annotations
@@ -154,6 +143,35 @@ def _chequear_landmarks(lms: dict[int, dict[str, float]]) -> PoseCheck:
     return PoseCheck(ok=True, details={"separacion": round(sep, 3)})
 
 
+def _chequear_persona_util(lms: dict[int, dict[str, float]]) -> PoseCheck:
+    """Valida que haya referencias suficientes para try-on sin imponer A-Pose.
+
+    CatVTON no consume los landmarks como condición. Los hombros y caderas
+    visibles bastan para comprobar que la foto contiene una región de torso;
+    brazos, piernas y orientación se dejan al AutoMasker y no bloquean el job.
+    """
+    torso = (11, 12, 23, 24)
+    missing = [
+        i for i in torso
+        if i not in lms or lms[i].get("visibility", 0.0) < 0.25
+    ]
+    if missing:
+        return PoseCheck(
+            ok=False,
+            reason=f"no se distinguen bien hombros y torso (landmarks: {missing})",
+            details={"no_visibles": missing},
+        )
+
+    weak = [
+        i for i in _LANDMARKS_REQUERIDOS
+        if i not in lms or lms[i].get("visibility", 0.0) < 0.25
+    ]
+    return PoseCheck(
+        ok=True,
+        details={"validacion": "permisiva", "landmarks_parciales": weak},
+    )
+
+
 # --- integracion MediaPipe ----------------------------------------------------
 
 _landmarker_cache: list = []  # la instancia es cara y thread-safe para detect
@@ -239,4 +257,4 @@ def validate_apose(imagen_bytes: bytes, model_path: Path | None = None) -> PoseC
         return PoseCheck(ok=False, reason="no se detecta ninguna persona de cuerpo completo")
     if len(personas) > 1:
         return PoseCheck(ok=False, reason=f"se detectan {len(personas)} personas; debe haber una")
-    return _chequear_landmarks(personas[0])
+    return _chequear_persona_util(personas[0])
