@@ -108,16 +108,6 @@ function StylistAdviceDialog({
           </div>
 
           <div className="flex items-center gap-2">
-            {advice && (
-              <Badge
-                variant="outline"
-                className="border-accent/40 text-accent text-[10px] font-medium"
-              >
-                {advice.source === 'azure_openai'
-                  ? `Azure OpenAI · ${advice.model ?? 'gpt-5-mini'}`
-                  : 'Asesor local'}
-              </Badge>
-            )}
             <button
               type="button"
               onClick={onClose}

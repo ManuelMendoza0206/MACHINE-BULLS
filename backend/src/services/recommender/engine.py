@@ -162,6 +162,50 @@ def _normalize_aesthetic(value: str | None) -> str:
     return str(value or "").strip().lower().replace("_", " ")
 
 
+_OCCASION_RULES: dict[str, dict[str, Any]] = {
+    "formal": {
+        "match": {"formal", "minimalist", "old money", "elegant"},
+        "clash": {"sporty", "gorpcore", "y2k", "streetwear"},
+        "label": "trabajo / formal",
+    },
+    "work": {
+        "match": {"formal", "minimalist", "old money", "elegant"},
+        "clash": {"sporty", "gorpcore", "y2k", "streetwear"},
+        "label": "trabajo / formal",
+    },
+    "sport": {
+        "match": {"sporty", "gorpcore", "athleisure", "streetwear"},
+        "clash": {"formal", "elegant", "old money"},
+        "label": "deporte",
+    },
+    "outdoor": {
+        "match": {"sporty", "gorpcore", "athleisure", "streetwear"},
+        "clash": {"formal", "elegant", "old money"},
+        "label": "deporte / aire libre",
+    },
+    "party": {
+        "match": {"starboy", "y2k", "streetwear", "elegant"},
+        "clash": {"sporty", "gorpcore"},
+        "label": "fiesta",
+    },
+    "night": {
+        "match": {"starboy", "y2k", "streetwear", "elegant"},
+        "clash": {"sporty", "gorpcore"},
+        "label": "fiesta / noche",
+    },
+    "university": {
+        "match": {"casual", "vintage", "soft boy", "minimalist", "streetwear"},
+        "clash": {"formal", "elegant"},
+        "label": "universidad",
+    },
+    "casual": {
+        "match": {"casual", "vintage", "soft boy", "minimalist", "streetwear"},
+        "clash": {"formal"},
+        "label": "uso casual",
+    },
+}
+
+
 def _rankear_y_explicar_combos(
     combos: list[list[dict[str, Any]]],
     disliked_combinations: list[set[str]] | None = None,
@@ -214,15 +258,33 @@ def _rankear_y_explicar_combos(
                 score = min(1.0, score + 0.08)
 
         # 3. Modulación por ocasión
+        occasion_match = False
+        occasion_label = occasion
         if occasion:
-            occ_lower = occasion.lower()
-            if (
-                (occ_lower in ("formal", "work") and estetica_norm in ("formal", "minimalist", "old money", "elegant"))
-                or (occ_lower in ("sport", "outdoor") and estetica_norm in ("gorpcore", "casual", "sporty"))
-                or (occ_lower in ("party", "night") and estetica_norm in ("starboy", "y2k", "streetwear", "elegant"))
-                or (occ_lower in ("university", "casual") and estetica_norm in ("casual", "vintage", "soft boy", "minimalist"))
-            ):
-                score = min(1.0, score + 0.15 if occ_lower not in ("university", "casual") else score + 0.10)
+            occ_lower = occasion.strip().lower()
+            rules = _OCCASION_RULES.get(occ_lower)
+            if rules:
+                occasion_label = str(rules["label"])
+                subcategories = {str(g.get("subcategory") or "").strip().lower() for g in capas}
+                positions = {str(g.get("position") or "").strip().lower() for g in capas}
+                has_formal_piece = (
+                    "dress" in positions
+                    or bool(subcategories & {"blazer", "coat", "suit", "heels", "dress shirt", "shirt"})
+                )
+                has_informal_piece = bool(
+                    subcategories & {"hoodie", "joggers", "shorts", "sweatpants", "tracksuit"}
+                )
+                if occ_lower in ("sport", "outdoor") and has_formal_piece:
+                    score = max(0.0, score - 0.30)
+                elif occ_lower in ("work", "formal") and has_informal_piece:
+                    score = max(0.0, score - 0.25)
+                elif estetica_norm in rules["match"]:
+                    occasion_match = True
+                    score = min(1.0, score + (0.18 if occ_lower not in ("university", "casual") else 0.10))
+                elif estetica_norm in rules["clash"]:
+                    score = max(0.0, score - 0.25)
+                else:
+                    score = max(0.0, score - 0.10)
 
         # 4. Modulación por estampados (pattern clash vs equilibrio con piezas lisas)
         patrones = [
@@ -255,7 +317,12 @@ def _rankear_y_explicar_combos(
             explicacion_partes.append("composición ligera y fresca para clima cálido")
 
         if occasion:
-            explicacion_partes.append(f"adecuado para ocasión {occasion}")
+            if occasion_match:
+                explicacion_partes.append(f"adecuado para {occasion_label}")
+            else:
+                explicacion_partes.append(
+                    f"sin prendas específicas de {occasion_label} en tu armario; opción más adaptable"
+                )
         else:
             explicacion_partes.append(f"estilo {estetica}")
 
@@ -271,8 +338,15 @@ def _rankear_y_explicar_combos(
                 "weather": weather,
                 "reason": reason,
                 "_score": round(score, 4),
+                "_occasion_match": occasion_match,
             }
         )
+
+    if occasion and any(r["_occasion_match"] for r in rankeados):
+        rankeados = [r for r in rankeados if r["_occasion_match"]]
+
+    for r in rankeados:
+        r.pop("_occasion_match", None)
 
     rankeados.sort(key=lambda r: -r["_score"])
     return rankeados[:limit]

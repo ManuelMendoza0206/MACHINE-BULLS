@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import base64
 import binascii
+import gc
 import io
 from typing import Annotated, Any
 
@@ -71,6 +72,7 @@ def upload_garment(
     # Remocion de fondo de prendas sueltas (isnet-general-use + refinamiento para ropa con colgador)
     imagen_procesada = remove_background(imagen)
     analisis = analyze_garment(imagen_procesada)
+    gc.collect()
     imagen_procesada = refine_apparel_background(imagen, imagen_procesada, analisis.get("position"))
     buf_proc = io.BytesIO()
     imagen_procesada.save(buf_proc, format="PNG")

@@ -21,7 +21,9 @@ def _mock_client(response: MagicMock | None = None, side_effect: Exception | Non
 
 def test_classify_thermal_type():
     assert weather._classify_thermal_type(10.0, False) == "cold"
-    assert weather._classify_thermal_type(25.0, True) == "cold"
+    assert weather._classify_thermal_type(18.0, True) == "cold"
+    assert weather._classify_thermal_type(25.0, True) == "mild"
+    assert weather._classify_thermal_type(30.0, True) == "warm"
     assert weather._classify_thermal_type(19.0, False) == "mild"
     assert weather._classify_thermal_type(27.0, False) == "warm"
 

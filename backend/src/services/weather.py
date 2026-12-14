@@ -40,9 +40,9 @@ KNOWN_CITY_COORDS: dict[str, tuple[float, float]] = {
 
 def _classify_thermal_type(temp_c: float, is_raining: bool) -> str:
     """Clasifica la temperatura en tipo térmico para moda."""
-    if is_raining or temp_c < 16.0:
+    if temp_c < 16.0 or (is_raining and temp_c < 20.0):
         return "cold"
-    if 16.0 <= temp_c <= 23.0:
+    if temp_c <= 23.0 or (is_raining and temp_c < 26.0):
         return "mild"
     return "warm"
 
