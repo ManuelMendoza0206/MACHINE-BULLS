@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useRef, type JSX, type ChangeEvent } from 'react';
+import { useEffect, useState, useRef, type JSX, type ChangeEvent } from 'react';
 import { useRouter } from 'next/navigation';
 import {
   UploadCloud,
@@ -12,6 +12,8 @@ import {
   Check,
   Loader2,
   Layers,
+  RotateCcw,
+  RotateCw,
 } from 'lucide-react';
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -19,6 +21,7 @@ import { Badge } from '@/components/ui/badge';
 import { Progress } from '@/components/ui/progress';
 import { evaluateCandidateGarment } from '../api/evaluateCandidateGarment';
 import { adoptCandidateGarment } from '../api/adoptCandidateGarment';
+import { rotateImageFile } from '@/lib/vision/transformImage';
 import type { SmartShoppingEvaluateResponse } from '@/schemas/api/shopping';
 
 const TRYON_COMPATIBLE_POSITIONS = new Set(['top', 'bottom', 'dress', 'outerwear']);
@@ -32,19 +35,58 @@ export function SmartShoppingView(): JSX.Element {
   const [evaluation, setEvaluation] = useState<SmartShoppingEvaluateResponse | null>(null);
   const [isAdopted, setIsAdopted] = useState<boolean>(false);
   const [isAdopting, setIsAdopting] = useState<boolean>(false);
+  const [pendingFile, setPendingFile] = useState<File | null>(null);
+  const [pendingPreviewUrl, setPendingPreviewUrl] = useState<string | null>(null);
+  const [isRotating, setIsRotating] = useState<boolean>(false);
 
-  const handleFileChange = async (e: ChangeEvent<HTMLInputElement>) => {
+  useEffect(() => {
+    return () => {
+      if (pendingPreviewUrl) URL.revokeObjectURL(pendingPreviewUrl);
+    };
+  }, [pendingPreviewUrl]);
+
+  const handleFileChange = (e: ChangeEvent<HTMLInputElement>): void => {
     const file = e.target.files?.[0];
+    e.target.value = '';
     if (!file) return;
 
+    if (pendingPreviewUrl) URL.revokeObjectURL(pendingPreviewUrl);
+    setError(null);
+    setEvaluation(null);
+    setIsAdopted(false);
+    setPendingFile(file);
+    setPendingPreviewUrl(URL.createObjectURL(file));
+  };
+
+  const handleRotatePending = async (deltaDegrees: number): Promise<void> => {
+    if (!pendingFile || isRotating || isLoading) return;
+    setIsRotating(true);
+    setError(null);
+    try {
+      const rotated = await rotateImageFile(pendingFile, deltaDegrees);
+      if (pendingPreviewUrl) URL.revokeObjectURL(pendingPreviewUrl);
+      setPendingFile(rotated);
+      setPendingPreviewUrl(URL.createObjectURL(rotated));
+    } catch {
+      setError('No pudimos rotar la imagen. Intenta de nuevo.');
+    } finally {
+      setIsRotating(false);
+    }
+  };
+
+  const handleAnalyzePending = async (): Promise<void> => {
+    if (!pendingFile || isLoading || isRotating) return;
     setIsLoading(true);
     setError(null);
     setEvaluation(null);
     setIsAdopted(false);
 
     try {
-      const res = await evaluateCandidateGarment(file);
+      const res = await evaluateCandidateGarment(pendingFile);
       setEvaluation(res);
+      if (pendingPreviewUrl) URL.revokeObjectURL(pendingPreviewUrl);
+      setPendingFile(null);
+      setPendingPreviewUrl(null);
     } catch (err: unknown) {
       setError(
         err instanceof Error
@@ -109,7 +151,7 @@ export function SmartShoppingView(): JSX.Element {
       </div>
 
       {/* Zona de Drop / Carga inicial */}
-      {!evaluation && !isLoading && (
+      {!evaluation && !isLoading && !pendingFile && (
         <Card
           onClick={() => fileInputRef.current?.click()}
           className="border-dashed border-2 border-border/80 hover:border-accent/60 transition-all cursor-pointer p-12 text-center flex flex-col items-center justify-center gap-4 bg-muted/20"
@@ -128,6 +170,76 @@ export function SmartShoppingView(): JSX.Element {
           <Button type="button" size="sm" className="rounded-full mt-2 pointer-events-none">
             Elegir imagen
           </Button>
+        </Card>
+      )}
+
+      {/* Previsualización y ajuste de orientación */}
+      {!evaluation && !isLoading && pendingFile && pendingPreviewUrl && (
+        <Card className="p-6 flex flex-col sm:flex-row items-center gap-6">
+          <div className="aspect-square w-full max-w-[220px] rounded-2xl overflow-hidden bg-garment-studio border border-border/60 shrink-0">
+            {/* eslint-disable-next-line @next/next/no-img-element -- vista previa local */}
+            <img
+              src={pendingPreviewUrl}
+              alt="Vista previa de la prenda por analizar"
+              className="w-full h-full object-contain p-2"
+            />
+          </div>
+          <div className="flex-1 space-y-4 text-center sm:text-left">
+            <div className="space-y-1">
+              <h3 className="text-lg font-semibold text-foreground">
+                Revisa la orientación de la prenda
+              </h3>
+              <p className="text-xs text-muted-foreground">
+                Si la foto quedó girada o volteada, rótala antes de enviarla al análisis.
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={isRotating}
+                onClick={() => void handleRotatePending(-90)}
+                aria-label="Rotar prenda 90 grados a la izquierda"
+                className="rounded-full gap-1.5"
+              >
+                <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>Rotar -90°</span>
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={isRotating}
+                onClick={() => void handleRotatePending(90)}
+                aria-label="Rotar prenda 90 grados a la derecha"
+                className="rounded-full gap-1.5"
+              >
+                <RotateCw className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>Rotar +90°</span>
+              </Button>
+            </div>
+            <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2 pt-1">
+              <Button
+                type="button"
+                disabled={isRotating}
+                onClick={() => void handleAnalyzePending()}
+                className="rounded-full gap-2"
+              >
+                <Sparkles className="h-4 w-4" aria-hidden="true" />
+                <span>Analizar prenda</span>
+              </Button>
+              <Button
+                type="button"
+                variant="ghost"
+                disabled={isRotating}
+                onClick={() => fileInputRef.current?.click()}
+                className="rounded-full"
+              >
+                Cambiar imagen
+              </Button>
+            </div>
+          </div>
         </Card>
       )}
 

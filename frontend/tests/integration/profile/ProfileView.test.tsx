@@ -104,6 +104,11 @@ describe('ProfileView', () => {
     const file = new File(['img-bytes'], 'mi-cuerpo.jpg', { type: 'image/jpeg' });
     await userEvent.upload(input, file);
 
+    expect(
+      await screen.findByRole('button', { name: /rotar foto 90 grados a la izquierda/i })
+    ).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: /guardar foto/i }));
+
     expect(await screen.findByText(/foto por defecto activa/i)).toBeInTheDocument();
 
     await userEvent.click(screen.getByRole('button', { name: /eliminar foto guardada/i }));

@@ -5,6 +5,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
+import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { Skeleton } from '@/components/ui/skeleton';
 import { GarmentCard } from '@/features/garments/components/GarmentCard';
 import { useGarmentsList } from '@/features/garments/hooks/useGarmentsList';
@@ -38,6 +39,7 @@ export function MyWardrobeGrid({ onGoUpload }: { onGoUpload?: () => void }): JSX
   const [filterStatus, setFilterStatus] = useState<string>('all');
   const [busyId, setBusyId] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
+  const [pendingDelete, setPendingDelete] = useState<{ id: string; category: string } | null>(null);
 
   const handleToggleLaundry = async (garmentId: string, currentStatus?: string) => {
     setBusyId(garmentId);
@@ -59,10 +61,9 @@ export function MyWardrobeGrid({ onGoUpload }: { onGoUpload?: () => void }): JSX
     }
   };
 
-  const handleDelete = async (garmentId: string, category: string) => {
-    if (typeof window !== 'undefined' && !window.confirm(`¿Quitar "${category}" de tu armario?`)) {
-      return;
-    }
+  const handleConfirmDelete = async () => {
+    if (!pendingDelete) return;
+    const { id: garmentId } = pendingDelete;
     setBusyId(garmentId);
     setActionError(null);
     try {
@@ -74,6 +75,7 @@ export function MyWardrobeGrid({ onGoUpload }: { onGoUpload?: () => void }): JSX
         queryClient.invalidateQueries({ queryKey: ['capsule-catalog'] }),
         queryClient.invalidateQueries({ queryKey: ['wardrobe', 'analytics'] }),
       ]);
+      setPendingDelete(null);
     } catch (err) {
       setActionError(describeGarmentError(err));
     } finally {
@@ -234,7 +236,7 @@ export function MyWardrobeGrid({ onGoUpload }: { onGoUpload?: () => void }): JSX
                         <button
                           type="button"
                           disabled={isBusy}
-                          onClick={() => void handleDelete(g.id, g.category)}
+                          onClick={() => setPendingDelete({ id: g.id, category: g.category })}
                           aria-label={`Eliminar ${g.category}`}
                           title="Eliminar de mi armario"
                           className="text-muted-foreground hover:text-destructive p-1 rounded-full transition-colors disabled:opacity-50"
@@ -250,6 +252,20 @@ export function MyWardrobeGrid({ onGoUpload }: { onGoUpload?: () => void }): JSX
           })}
         </div>
       )}
+
+      <ConfirmDialog
+        open={pendingDelete !== null}
+        title="Quitar prenda del armario"
+        description={
+          pendingDelete
+            ? `¿Seguro que quieres quitar "${pendingDelete.category}" de tu armario? Esta acción no se puede deshacer.`
+            : ''
+        }
+        confirmLabel="Quitar"
+        isLoading={pendingDelete !== null && busyId === pendingDelete.id}
+        onCancel={() => setPendingDelete(null)}
+        onConfirm={() => void handleConfirmDelete()}
+      />
     </div>
   );
 }

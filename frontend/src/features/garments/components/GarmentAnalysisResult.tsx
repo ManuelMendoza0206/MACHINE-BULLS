@@ -6,6 +6,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { Badge } from '@/components/ui/badge';
 import { Progress } from '@/components/ui/progress';
 import { Button } from '@/components/ui/button';
+import { toast } from '@/components/ui/sonner';
 import { GarmentCard } from '@/features/garments/components/GarmentCard';
 import { useUploadGarment } from '@/features/garments/hooks/useUploadGarment';
 import { updateGarment } from '@/features/garments/api/updateGarment';
@@ -13,7 +14,8 @@ import { detectBlur } from '@/lib/vision/detectBlur';
 import { GarmentPositionSchema, type GarmentUploadResponse } from '@/schemas/api/garments';
 import { describeGarmentError } from '@/features/garments/lib/describeGarmentError';
 import { GarmentMaskEditorModal } from '@/features/garments/components/GarmentMaskEditorModal';
-import { Paintbrush } from 'lucide-react';
+import { rotateImageFile } from '@/lib/vision/transformImage';
+import { Paintbrush, RotateCcw, RotateCw } from 'lucide-react';
 import { cn } from '@/lib/utils/cn';
 
 const POSITION_LABELS: Record<string, string> = {
@@ -67,8 +69,10 @@ export function GarmentAnalysisResult({
   const [imageFailed, setImageFailed] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
+  const [activeFile, setActiveFile] = useState<File>(file);
+  const [isRotating, setIsRotating] = useState(false);
   // Lazy initializer — must run exactly once per mounted file, not on every render.
-  const [previewUrl] = useState(() => URL.createObjectURL(file));
+  const [previewUrl, setPreviewUrl] = useState(() => URL.createObjectURL(file));
 
   const { upload, status, data, error } = useUploadGarment({ onSettled });
 
@@ -108,10 +112,30 @@ export function GarmentAnalysisResult({
 
   const uploadAnyway = (): void => {
     setPreUploadPhase('started');
-    upload(file);
+    upload(activeFile);
   };
 
-  const retry = (): void => upload(file);
+  const retry = (): void => upload(activeFile);
+
+  const handleRotate = async (deltaDegrees: number): Promise<void> => {
+    if (isRotating || isSaving) return;
+    setIsRotating(true);
+    setSaveError(null);
+    try {
+      const rotated = await rotateImageFile(activeFile, deltaDegrees);
+      setActiveFile(rotated);
+      setPreviewUrl(URL.createObjectURL(rotated));
+      setAdjustedImageUrl(null);
+      setCategory(null);
+      setPosition(null);
+      setImageFailed(false);
+      if (preUploadPhase === 'started') {
+        upload(rotated);
+      }
+    } finally {
+      setIsRotating(false);
+    }
+  };
 
   const confirm = async (): Promise<void> => {
     if (!data || isSaving) return;
@@ -137,8 +161,12 @@ export function GarmentAnalysisResult({
           processed_image_base64: adjustedImageUrl ?? undefined,
         });
         nextProcessedUrl = updated.processed_image_url;
-      } catch {
-        setSaveError('No pudimos guardar tus cambios en el servidor. Intenta de nuevo.');
+      } catch (err) {
+        const message =
+          describeGarmentError(err) ||
+          'No pudimos guardar tus cambios en el servidor. Intenta de nuevo.';
+        setSaveError(message);
+        toast.error(message);
         setIsSaving(false);
         return;
       } finally {
@@ -153,6 +181,7 @@ export function GarmentAnalysisResult({
       processed_image_url: nextProcessedUrl,
     };
     setConfirmed(true);
+    toast.success('Prenda guardada en tu armario.');
     onConfirmed(result);
   };
 
@@ -178,9 +207,29 @@ export function GarmentAnalysisResult({
           />
           <Badge variant="warning">Foto borrosa, ¿quieres tomar otra?</Badge>
         </CardContent>
-        <CardFooter className="gap-2">
-          <Button type="button" onClick={uploadAnyway}>
+        <CardFooter className="flex-wrap gap-2">
+          <Button type="button" disabled={isRotating} onClick={uploadAnyway}>
             Subir de todas formas
+          </Button>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            disabled={isRotating}
+            onClick={() => void handleRotate(-90)}
+            aria-label="Rotar imagen 90 grados a la izquierda"
+          >
+            <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+          </Button>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            disabled={isRotating}
+            onClick={() => void handleRotate(90)}
+            aria-label="Rotar imagen 90 grados a la derecha"
+          >
+            <RotateCw className="h-3.5 w-3.5" aria-hidden="true" />
           </Button>
         </CardFooter>
       </Card>
@@ -212,9 +261,29 @@ export function GarmentAnalysisResult({
         <CardContent className="text-sm text-muted-foreground">
           {describeGarmentError(error)}
         </CardContent>
-        <CardFooter>
-          <Button type="button" variant="secondary" onClick={retry}>
+        <CardFooter className="flex-wrap gap-2">
+          <Button type="button" variant="secondary" disabled={isRotating} onClick={retry}>
             Reintentar
+          </Button>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            disabled={isRotating}
+            onClick={() => void handleRotate(-90)}
+            aria-label="Rotar imagen 90 grados a la izquierda"
+          >
+            <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+          </Button>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            disabled={isRotating}
+            onClick={() => void handleRotate(90)}
+            aria-label="Rotar imagen 90 grados a la derecha"
+          >
+            <RotateCw className="h-3.5 w-3.5" aria-hidden="true" />
           </Button>
         </CardFooter>
       </Card>
@@ -261,6 +330,28 @@ export function GarmentAnalysisResult({
           className="h-full w-full object-contain p-3 sm:p-4"
         />
       )}
+      <div className="absolute top-2.5 left-2.5 flex items-center gap-1">
+        <button
+          type="button"
+          disabled={isRotating || isSaving}
+          onClick={() => void handleRotate(-90)}
+          aria-label="Rotar imagen 90 grados a la izquierda"
+          title="Rotar 90° a la izquierda"
+          className="flex h-7 w-7 items-center justify-center rounded-full bg-background/90 text-foreground backdrop-blur-xs border border-border/60 hover:bg-background transition shadow-2xs disabled:opacity-50"
+        >
+          <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+        </button>
+        <button
+          type="button"
+          disabled={isRotating || isSaving}
+          onClick={() => void handleRotate(90)}
+          aria-label="Rotar imagen 90 grados a la derecha"
+          title="Rotar 90° a la derecha"
+          className="flex h-7 w-7 items-center justify-center rounded-full bg-background/90 text-foreground backdrop-blur-xs border border-border/60 hover:bg-background transition shadow-2xs disabled:opacity-50"
+        >
+          <RotateCw className="h-3.5 w-3.5" aria-hidden="true" />
+        </button>
+      </div>
       <button
         type="button"
         onClick={() => setIsEditorOpen(true)}
