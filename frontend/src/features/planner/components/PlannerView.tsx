@@ -13,7 +13,8 @@ import {
   Trash2,
   WashingMachine,
 } from 'lucide-react';
-import { PageHeader } from '@/components/shell/PageHeader';
+import { Badge } from '@/components/ui/badge';
+import { BentoCard } from '@/components/ui/card';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { useMe } from '@/features/auth/hooks/useMe';
 import {
@@ -211,47 +212,36 @@ export function PlannerView(): React.JSX.Element {
   const garmentMap = new Map<string, GarmentSummary>(garments.map(g => [g.id, g]));
 
   return (
-    <div className="mx-auto max-w-5xl px-4 py-6 sm:px-6">
-      <PageHeader
-        title="Planificador de vestimenta"
-        description="Organiza tus conjuntos de la semana con anticipación y confirma cuándo los usas."
-      />
+    <div className="min-h-full h-full pb-20 pt-4 px-4 sm:px-6 lg:px-8 max-w-[1440px] mx-auto space-y-6 sm:space-y-8">
+      {/* Bento Header */}
+      <section
+        aria-label="Cabecera del Planificador"
+        className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch"
+      >
+        <BentoCard className="lg:col-span-12 p-6 sm:p-8 rounded-3xl justify-between border-border/80 bg-background/85 shadow-sm">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div className="space-y-2">
+              <div className="flex flex-wrap items-center gap-2">
+                <Badge
+                  variant="outline"
+                  className="rounded-full border-border/80 bg-muted/50 px-3 py-0.5 text-xs font-medium text-foreground"
+                >
+                  Agenda semanal
+                </Badge>
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-accent/10 px-2.5 py-0.5 text-[11px] font-medium text-accent border border-accent/20">
+                  <CalendarIcon className="h-3 w-3" aria-hidden="true" />
+                  Organiza tu semana
+                </span>
+              </div>
+              <h1 className="text-3xl sm:text-4xl font-extrabold tracking-tight text-foreground">
+                Planificador de vestimenta
+              </h1>
+              <p className="text-sm sm:text-base text-muted-foreground leading-relaxed max-w-2xl text-pretty">
+                Organiza tus conjuntos de la semana con anticipación y confirma cuándo los usas.
+              </p>
+            </div>
 
-      {error && (
-        <div
-          role="alert"
-          className="mb-6 flex items-center gap-3 rounded-xl border border-destructive/30 bg-destructive/10 p-4 text-sm text-destructive"
-        >
-          <AlertCircle className="h-5 w-5 shrink-0" />
-          <p>{error}</p>
-        </div>
-      )}
-
-      {successMessage && (
-        <div
-          role="status"
-          className="mb-6 flex items-center gap-3 rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-4 text-sm text-emerald-600 dark:text-emerald-400"
-        >
-          <CheckCircle2 className="h-5 w-5 shrink-0" />
-          <p>{successMessage}</p>
-        </div>
-      )}
-
-      {loading ? (
-        <div className="flex h-64 items-center justify-center">
-          <div className="flex flex-col items-center gap-2 text-muted-foreground">
-            <Clock className="h-8 w-8 animate-spin text-accent" />
-            <p className="text-sm">Cargando tu agenda de vestimenta...</p>
-          </div>
-        </div>
-      ) : (
-        <div className="space-y-6">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <h2 className="text-lg font-semibold tracking-tight text-foreground flex items-center gap-2">
-              <CalendarIcon className="h-5 w-5 text-accent" />
-              Próximos 7 días
-            </h2>
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2 shrink-0 self-start sm:self-center">
               <button
                 type="button"
                 onClick={() => setIsPackingOpen(true)}
@@ -270,19 +260,57 @@ export function PlannerView(): React.JSX.Element {
               </button>
             </div>
           </div>
+        </BentoCard>
+      </section>
 
-          <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+      {error && (
+        <div
+          role="alert"
+          className="flex items-center gap-3 rounded-2xl border border-destructive/30 bg-destructive/10 p-4 text-sm text-destructive"
+        >
+          <AlertCircle className="h-5 w-5 shrink-0" />
+          <p>{error}</p>
+        </div>
+      )}
+
+      {successMessage && (
+        <div
+          role="status"
+          className="flex items-center gap-3 rounded-2xl border border-emerald-500/30 bg-emerald-500/10 p-4 text-sm text-emerald-600 dark:text-emerald-400"
+        >
+          <CheckCircle2 className="h-5 w-5 shrink-0" />
+          <p>{successMessage}</p>
+        </div>
+      )}
+
+      {loading ? (
+        <BentoCard className="flex h-64 items-center justify-center rounded-3xl border-border/80 bg-background/85 shadow-sm">
+          <div className="flex flex-col items-center gap-2 text-muted-foreground">
+            <Clock className="h-8 w-8 animate-spin text-accent" />
+            <p className="text-sm">Cargando tu agenda de vestimenta...</p>
+          </div>
+        </BentoCard>
+      ) : (
+        <div className="space-y-6">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <h2 className="text-lg font-bold tracking-tight text-foreground flex items-center gap-2">
+              <CalendarIcon className="h-5 w-5 text-accent" />
+              Próximos 7 días
+            </h2>
+          </div>
+
+          <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
             {days.map(dateStr => {
               const dayPlans = plans.filter(p => p.planned_date === dateStr);
               const isToday = dateStr === todayStr;
 
               return (
-                <div
+                <BentoCard
                   key={dateStr}
-                  className={`flex flex-col justify-between rounded-2xl border p-4 transition-all ${
+                  className={`flex flex-col justify-between rounded-3xl p-5 shadow-sm transition-all ${
                     isToday
-                      ? 'border-accent/40 bg-accent/5 shadow-xs'
-                      : 'border-border/60 bg-card hover:border-border'
+                      ? 'border-accent/50 bg-accent/5'
+                      : 'border-border/80 bg-background/85 hover:border-accent/40'
                   }`}
                 >
                   <div>
@@ -404,7 +432,7 @@ export function PlannerView(): React.JSX.Element {
                       ))
                     )}
                   </div>
-                </div>
+                </BentoCard>
               );
             })}
           </div>

@@ -1,9 +1,10 @@
 import type { JSX } from 'react';
+import Link from 'next/link';
 import { WardrobeView } from '@/features/garments/components/WardrobeView';
 import { WardrobeAnalyticsCard } from '@/features/shopping/components/WardrobeAnalyticsCard';
 import { Badge } from '@/components/ui/badge';
 import { BentoCard } from '@/components/ui/card';
-import { Sparkles, Layers, ShieldCheck } from 'lucide-react';
+import { Sparkles, Layers, ShieldCheck, Shirt } from 'lucide-react';
 
 export default function WardrobePage(): JSX.Element {
   return (
@@ -11,7 +12,7 @@ export default function WardrobePage(): JSX.Element {
       {/* Bento Header: Alineación horizontal y vertical completa */}
       <section
         aria-label="Cabecera del Armario"
-        className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start"
+        className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch"
       >
         <BentoCard className="lg:col-span-7 p-6 sm:p-8 rounded-3xl justify-between border-border/80 bg-background/85 shadow-sm">
           <div className="space-y-3">
@@ -36,14 +37,46 @@ export default function WardrobePage(): JSX.Element {
             </p>
           </div>
 
-          <div className="flex flex-wrap items-center gap-y-2 gap-x-5 pt-4 mt-2 border-t border-border/60 text-xs text-muted-foreground">
-            <span className="inline-flex items-center gap-1.5">
-              <Layers className="h-3.5 w-3.5 text-accent" />
-              Quitamos el fondo por ti
-            </span>
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 my-5">
+            <div className="rounded-2xl border border-border/60 bg-muted/30 p-3.5 space-y-1">
+              <div className="flex items-center gap-1.5 text-xs font-semibold text-foreground">
+                <Layers className="h-3.5 w-3.5 text-accent" />
+                <span>Recorte automático</span>
+              </div>
+              <p className="text-[11px] text-muted-foreground leading-snug">
+                Quitamos el fondo y detectamos color y estilo.
+              </p>
+            </div>
+            <Link
+              href="/outfits"
+              className="rounded-2xl border border-border/60 bg-muted/30 p-3.5 space-y-1 transition-colors hover:border-accent/40 hover:bg-muted/50"
+            >
+              <div className="flex items-center gap-1.5 text-xs font-semibold text-foreground">
+                <Sparkles className="h-3.5 w-3.5 text-accent" />
+                <span>Tus conjuntos</span>
+              </div>
+              <p className="text-[11px] text-muted-foreground leading-snug">
+                Arma combinaciones según clima y ocasión.
+              </p>
+            </Link>
+            <Link
+              href="/wardrobe/capsule"
+              className="rounded-2xl border border-border/60 bg-muted/30 p-3.5 space-y-1 transition-colors hover:border-accent/40 hover:bg-muted/50"
+            >
+              <div className="flex items-center gap-1.5 text-xs font-semibold text-foreground">
+                <Shirt className="h-3.5 w-3.5 text-accent" />
+                <span>Catálogo cápsula</span>
+              </div>
+              <p className="text-[11px] text-muted-foreground leading-snug">
+                Agrega básicos reales a tu armario.
+              </p>
+            </Link>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-y-2 gap-x-5 pt-4 border-t border-border/60 text-xs text-muted-foreground">
             <span className="inline-flex items-center gap-1.5">
               <ShieldCheck className="h-3.5 w-3.5 text-accent" />
-              Tus fotos son privadas
+              Tus fotos se procesan de forma privada
             </span>
           </div>
         </BentoCard>

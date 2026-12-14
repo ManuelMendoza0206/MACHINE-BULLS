@@ -23,7 +23,7 @@ export function WardrobeAnalyticsCard(): JSX.Element {
 
   if (isLoading) {
     return (
-      <BentoCard className="p-6 rounded-3xl border-border/80 bg-background/85 shadow-sm space-y-4">
+      <BentoCard className="h-full p-6 rounded-3xl border-border/80 bg-background/85 shadow-sm space-y-4">
         <Skeleton className="h-6 w-48" />
         <Skeleton className="h-20 w-full rounded-2xl" />
         <Skeleton className="h-10 w-full" />
@@ -33,7 +33,7 @@ export function WardrobeAnalyticsCard(): JSX.Element {
 
   if (!analytics || analytics.total_garments === 0) {
     return (
-      <BentoCard className="p-6 rounded-3xl border-border/80 bg-background/85 shadow-sm space-y-3">
+      <BentoCard className="h-full p-6 rounded-3xl border-border/80 bg-background/85 shadow-sm space-y-3">
         <div className="flex items-center gap-2 text-foreground font-semibold">
           <BarChart3 className="h-4 w-4 text-accent" />
           <h2 className="text-sm font-bold tracking-tight">Uso de tu guardarropa</h2>
@@ -46,7 +46,7 @@ export function WardrobeAnalyticsCard(): JSX.Element {
   }
 
   return (
-    <BentoCard className="p-6 rounded-3xl border-border/80 bg-background/85 shadow-sm justify-between space-y-5">
+    <BentoCard className="h-full p-6 rounded-3xl border-border/80 bg-background/85 shadow-sm justify-between space-y-4">
       <div className="space-y-4">
         {/* Encabezado */}
         <div className="flex items-center justify-between pb-3 border-b border-border/50">
@@ -94,58 +94,64 @@ export function WardrobeAnalyticsCard(): JSX.Element {
           </div>
         )}
 
-        {/* Prendas más usadas */}
-        {analytics.most_worn_garments.length > 0 && (
-          <div className="space-y-2 pt-1">
-            <span className="text-[11px] font-semibold text-foreground">
-              Tus piezas favoritas (más combinadas):
-            </span>
-            <div className="flex gap-2">
-              {analytics.most_worn_garments.map(g => (
-                <div
-                  key={g.id}
-                  className="relative aspect-square w-12 h-12 rounded-xl overflow-hidden bg-muted border border-border/60"
-                  title={`${g.category} - ${g.wear_count} usos`}
-                >
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={g.image_url} alt={g.category} className="w-full h-full object-cover" />
-                  <span className="absolute bottom-0 right-0 bg-accent text-accent-foreground text-[9px] font-mono px-1 rounded-tl-md">
-                    {g.wear_count}x
-                  </span>
+        {(analytics.most_worn_garments.length > 0 ||
+          (analytics.unworn_garments && analytics.unworn_garments.length > 0)) && (
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-1">
+            {/* Prendas más usadas */}
+            {analytics.most_worn_garments.length > 0 && (
+              <div className="space-y-2">
+                <span className="text-[11px] font-semibold text-foreground block">
+                  Tus piezas favoritas:
+                </span>
+                <div className="flex flex-wrap gap-2">
+                  {analytics.most_worn_garments.slice(0, 3).map(g => (
+                    <div
+                      key={g.id}
+                      className="relative aspect-square w-11 h-11 rounded-xl overflow-hidden bg-muted border border-border/60"
+                      title={`${g.category} - ${g.wear_count} usos`}
+                    >
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
+                        src={g.image_url}
+                        alt={g.category}
+                        className="w-full h-full object-cover"
+                      />
+                      <span className="absolute bottom-0 right-0 bg-accent text-accent-foreground text-[9px] font-mono px-1 rounded-tl-md">
+                        {g.wear_count}x
+                      </span>
+                    </div>
+                  ))}
                 </div>
-              ))}
-            </div>
-          </div>
-        )}
+              </div>
+            )}
 
-        {/* Prendas olvidadas / sin uso reciente */}
-        {analytics.unworn_garments && analytics.unworn_garments.length > 0 && (
-          <div className="space-y-2 pt-1">
-            <span className="text-[11px] font-semibold text-muted-foreground">
-              Prendas olvidadas (sin registro de uso):
-            </span>
-            <div className="flex gap-2">
-              {analytics.unworn_garments.slice(0, 4).map(g => (
-                <div
-                  key={g.id}
-                  className="relative aspect-square w-12 h-12 rounded-xl overflow-hidden bg-muted/60 border border-dashed border-border/80 opacity-75 hover:opacity-100 transition-opacity"
-                  title={`${g.category} - 0 usos registrados`}
-                >
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img
-                    src={g.image_url}
-                    alt={g.category}
-                    className="w-full h-full object-cover grayscale"
-                  />
-                  <span className="absolute bottom-0 right-0 bg-muted-foreground/80 text-background text-[9px] font-mono px-1 rounded-tl-md">
-                    0x
-                  </span>
+            {/* Prendas olvidadas / sin uso reciente */}
+            {analytics.unworn_garments && analytics.unworn_garments.length > 0 && (
+              <div className="space-y-2">
+                <span className="text-[11px] font-semibold text-muted-foreground block">
+                  Prendas sin uso:
+                </span>
+                <div className="flex flex-wrap gap-2">
+                  {analytics.unworn_garments.slice(0, 3).map(g => (
+                    <div
+                      key={g.id}
+                      className="relative aspect-square w-11 h-11 rounded-xl overflow-hidden bg-muted/60 border border-dashed border-border/80 opacity-75 hover:opacity-100 transition-opacity"
+                      title={`${g.category} - 0 usos registrados`}
+                    >
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
+                        src={g.image_url}
+                        alt={g.category}
+                        className="w-full h-full object-cover grayscale"
+                      />
+                      <span className="absolute bottom-0 right-0 bg-muted-foreground/80 text-background text-[9px] font-mono px-1 rounded-tl-md">
+                        0x
+                      </span>
+                    </div>
+                  ))}
                 </div>
-              ))}
-            </div>
-            <p className="text-[10px] text-muted-foreground">
-              Puedes probarlas en un conjunto nuevo o hacer limpieza si no las usas.
-            </p>
+              </div>
+            )}
           </div>
         )}
       </div>

@@ -54,6 +54,48 @@ def test_recommender_context_weather_and_occasion():
     assert "térmica" in top_outfit["reason"] or "bajas temperaturas" in top_outfit["reason"]
 
 
+def test_recommender_sport_occasion_prioritizes_sporty_and_is_honest_on_fallback():
+    mixed_garments = [
+        {
+            "id": "g-top-casual",
+            "position": "top",
+            "colors": [{"hex": "#FFFFFF", "pct": 1.0, "h": 0, "s": 0.0, "v": 100.0}],
+            "embedding": [0.1] * 128,
+            "aesthetic": "casual",
+        },
+        {
+            "id": "g-bottom-casual",
+            "position": "bottom",
+            "colors": [{"hex": "#3B82F6", "pct": 1.0, "h": 217, "s": 76.0, "v": 96.0}],
+            "embedding": [0.1] * 128,
+            "aesthetic": "casual",
+        },
+        {
+            "id": "g-top-sport",
+            "position": "top",
+            "colors": [{"hex": "#111111", "pct": 1.0, "h": 0, "s": 0.0, "v": 7.0}],
+            "embedding": [0.2] * 128,
+            "aesthetic": "gorpcore",
+        },
+        {
+            "id": "g-bottom-sport",
+            "position": "bottom",
+            "colors": [{"hex": "#222222", "pct": 1.0, "h": 0, "s": 0.0, "v": 13.0}],
+            "embedding": [0.2] * 128,
+            "aesthetic": "gorpcore",
+        },
+    ]
+    sport_outfits = recommend_outfits(mixed_garments, occasion="sport", limit=6)
+    assert len(sport_outfits) >= 1
+    assert all(o["aesthetic"].lower() == "gorpcore" for o in sport_outfits)
+    assert "deporte" in sport_outfits[0]["reason"].lower()
+
+    casual_only = [g for g in mixed_garments if g["aesthetic"] == "casual"]
+    fallback_outfits = recommend_outfits(casual_only, occasion="sport", limit=6)
+    assert len(fallback_outfits) >= 1
+    assert "sin prendas específicas de deporte" in fallback_outfits[0]["reason"].lower()
+
+
 def test_outfit_wear_and_history():
     session = SessionLocal()
     try:
