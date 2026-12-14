@@ -9,7 +9,13 @@ import type { QueryClientConfig } from '@tanstack/react-query';
  */
 export const defaultQueryClientConfig: QueryClientConfig = {
   defaultOptions: {
-    queries: { retry: false, staleTime: 30_000 },
+    queries: {
+      retry: false,
+      staleTime: 5 * 60_000,
+      gcTime: 30 * 60_000,
+      refetchOnWindowFocus: false,
+      refetchOnReconnect: false,
+    },
     mutations: { retry: false },
   },
 };

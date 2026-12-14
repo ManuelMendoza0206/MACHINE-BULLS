@@ -46,7 +46,10 @@ describe('AppProviders', () => {
     );
     const opts = client!.getDefaultOptions();
     expect(opts.queries?.retry).toBe(defaultQueryClientConfig.defaultOptions?.queries?.retry);
-    expect(opts.queries?.staleTime).toBe(30_000);
+    expect(opts.queries?.staleTime).toBe(
+      defaultQueryClientConfig.defaultOptions?.queries?.staleTime
+    );
+    expect(opts.queries?.refetchOnWindowFocus).toBe(false);
     expect(opts.mutations?.retry).toBe(false);
   });
 

@@ -7,11 +7,20 @@
  */
 export const VISION_CONFIG = {
   /**
-   * Maximum garment uploads processed at once. The rest queue in FIFO order and surface as
-   * `queued` in the UI (spec §2.3.1). Spec allows 4–6; 4 is the conservative default so a full
-   * wardrobe onboarding does not fire dozens of `multipart/form-data` requests at once.
+   * Maximum garment uploads processed at once. Serialized to 1 so rembg + FashionCLIP
+   * never pile up concurrently on the CPU-bound backend container.
    */
-  maxConcurrentUploads: 4,
+  maxConcurrentUploads: 1,
+
+  /**
+   * Maximum pixel dimension (width or height) for client-side pre-upload resizing.
+   */
+  maxUploadDimension: 1280,
+
+  /**
+   * JPEG compression quality applied when downscaling oversized uploads.
+   */
+  uploadJpegQuality: 0.85,
 
   /**
    * Laplacian-variance threshold below which an image is flagged blurry. Tunable — this is an

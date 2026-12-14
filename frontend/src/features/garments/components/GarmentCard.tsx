@@ -43,6 +43,7 @@ export function GarmentCard({
           src={imageUrl}
           alt={alt}
           loading="lazy"
+          decoding="async"
           onError={() => setImageError(true)}
           className="h-full w-full object-contain p-2 transition-transform duration-300 group-hover:scale-[1.03]"
         />
