@@ -20,8 +20,10 @@ def test_eval_catvton_dry_run(tmp_path: Path) -> None:
 
     assert out_file.exists()
     assert report["summary"]["total_runs"] > 0
-    assert report["summary"]["mean_ssim"] >= report["summary"]["target_ssim"]
-    assert report["summary"]["mean_psnr_db"] >= report["summary"]["target_psnr_db"]
+    assert report["summary"]["mean_ssim"] is None
+    assert report["summary"]["mean_psnr_db"] is None
+    assert report["summary"]["successful_runs"] == 0
+    assert report["summary"]["skipped_runs"] == report["summary"]["total_runs"]
 
     loaded = json.loads(out_file.read_text(encoding="utf-8"))
-    assert loaded["summary"]["recommended_steps"] == 30
+    assert loaded["summary"]["recommended_steps"] is None

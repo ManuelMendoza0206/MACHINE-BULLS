@@ -40,11 +40,11 @@ def _me_response(user: User) -> MeResponse:
 
 
 def _store_canonical_photo(user: User, session: Session, upload: UploadFile) -> str:
-    """Valida imagen + A-Pose, persiste bajo `usuarios/` (fuera de purga 24h) y registra consentimiento."""
+    """Valida imagen + persona visible, persiste bajo `usuarios/` y registra consentimiento."""
     contenido, _image = read_validated_image(upload, "canonical_photo")
     pose = validate_apose(contenido)
     if not pose.ok:
-        raise HTTPException(status_code=422, detail=f"A-Pose invalida: {pose.reason}")
+        raise HTTPException(status_code=422, detail=f"No se pudo validar la foto para el probador: {pose.reason}")
 
     old_path = user.canonical_photo_path
     rel_path, url = storage.save_image(contenido, f"user_photos/{user.id}/canonical")

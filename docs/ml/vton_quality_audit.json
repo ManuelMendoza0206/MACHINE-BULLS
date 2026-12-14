@@ -1,11 +1,12 @@
 {
-  "samples": 2,
-  "ssim_mean": 0.6765,
-  "ssim_min": 0.353,
-  "ssim_max": 1.0,
-  "psnr_mean_db": 54.29,
-  "psnr_min_db": 8.59,
-  "target_ssim": 0.7,
-  "target_psnr_db": 20.0,
-  "status": "ACTION_REQUIRED"
+  "status": "INVALIDATED",
+  "invalidated_reason": "La auditoría previa compara imágenes de muestra entre sí y no evalúa salidas reales de CatVTON con ground truth paired.",
+  "samples": 0,
+  "ssim_mean": null,
+  "ssim_min": null,
+  "ssim_max": null,
+  "psnr_mean_db": null,
+  "psnr_min_db": null,
+  "target_ssim": null,
+  "target_psnr_db": null
 }

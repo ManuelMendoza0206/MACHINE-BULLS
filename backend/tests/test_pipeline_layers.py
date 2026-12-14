@@ -40,16 +40,16 @@ def test_top_sobre_top_usa_inner() -> None:
     assert _mask_type_para("top", _capas("top")) == "inner"
 
 
-def test_outerwear_siempre_outer() -> None:
-    """La capa exterior protege lo ya vestido del compuesto anterior."""
-    assert _mask_type_para("outerwear", _capas()) == "outer"
-    assert _mask_type_para("outerwear", _capas("top")) == "outer"
+def test_outerwear_siempre_upper() -> None:
+    """La capa exterior reemplaza la zona superior para quedar visible."""
+    assert _mask_type_para("outerwear", _capas()) == "upper"
+    assert _mask_type_para("outerwear", _capas("top")) == "upper"
 
 
 def test_cadena_completa_paso_a_paso() -> None:
     """Outfit real pants+remera+polera+chaqueta: la secuencia dice que mask."""
     secuencia = ("bottom", "top", "top", "outerwear")
-    mask_esperadas = ("lower", "inner", "inner", "outer")
+    mask_esperadas = ("lower", "inner", "inner", "upper")
     for i, posicion in enumerate(secuencia):
         restantes = _capas(*secuencia[i + 1 :])
         assert _mask_type_para(posicion, restantes) == mask_esperadas[i]
