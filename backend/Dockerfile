@@ -27,13 +27,11 @@ WORKDIR /app
 #    conexiones con wheels pesadas (pyarrow/pandas de mlflow); cada reintento
 #    retoma con lo que la caché ya bajó en vez de empezar de cero.
 COPY pyproject.toml uv.lock ./
-RUN --mount=type=cache,target=/root/.cache/uv \
-  sh -c 'for i in 1 2 3 4 5; do if uv sync --frozen --no-dev; then exit 0; fi; sleep 15; done; exit 1'
+RUN sh -c 'for i in 1 2 3 4 5; do if uv sync --frozen --no-dev; then exit 0; fi; sleep 15; done; exit 1'
 
 # 2) torch CPU (~200MB) sobre el venv ya resuelto — misma versión que el dev local.
-RUN --mount=type=cache,target=/root/.cache/uv \
-  sh -c 'for i in 1 2 3 4 5; do if uv pip install --python /app/.venv/bin/python \
-  --index-url https://download.pytorch.org/whl/cpu "torch==2.14.1"; then exit 0; fi; sleep 15; done; exit 1'
+RUN sh -c 'for i in 1 2 3 4 5; do if uv pip install --python /app/.venv/bin/python \
+  --index-url https://download.pytorch.org/whl/cpu "torch==2.14.1"; then rm -rf /root/.cache/uv; exit 0; fi; sleep 15; done; exit 1'
 
 # 3) Bake del modelo CLIP (~600MB): la demo no depende de HuggingFace en runtime.
 #    SIN cache mount: el modelo tiene que quedar en la capa de la imagen, no en

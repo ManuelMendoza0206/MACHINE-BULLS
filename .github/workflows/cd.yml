@@ -1,0 +1,84 @@
+name: CD
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: cd-production
+  cancel-in-progress: false
+
+env:
+  AZURE_RESOURCE_GROUP: styleme-ai-rg
+  AZURE_ACR_NAME: stylemeacr2026
+  AZURE_CONTAINER_APP: styleme-api
+  BACKEND_URL: https://styleme-api.bravemoss-b1295086.centralus.azurecontainerapps.io
+  NODE_VERSION: '24'
+
+jobs:
+  deploy-backend:
+    name: deploy backend (Azure Container Apps)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Azure login
+        uses: azure/login@v2
+        with:
+          creds: ${{ secrets.AZURE_CREDENTIALS }}
+
+      - name: Build and push backend image to ACR
+        run: |
+          az acr build \
+            -r ${{ env.AZURE_ACR_NAME }} \
+            -t styleme-backend:${{ github.sha }} \
+            -t styleme-backend:latest \
+            ./backend
+
+      - name: Update Azure Container App
+        run: |
+          az containerapp update \
+            -g ${{ env.AZURE_RESOURCE_GROUP }} \
+            -n ${{ env.AZURE_CONTAINER_APP }} \
+            --image ${{ env.AZURE_ACR_NAME }}.azurecr.io/styleme-backend:${{ github.sha }}
+
+      - name: Smoke check backend /health
+        run: |
+          for i in $(seq 1 18); do
+            if curl -fsS --max-time 10 "${{ env.BACKEND_URL }}/health"; then
+              echo ""
+              exit 0
+            fi
+            sleep 5
+          done
+          exit 1
+
+  deploy-frontend:
+    name: deploy frontend (Vercel)
+    runs-on: ubuntu-latest
+    needs: [deploy-backend]
+    defaults:
+      run:
+        working-directory: frontend
+    env:
+      VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+      VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+
+      - name: Install Vercel CLI
+        run: npm install --global vercel@latest
+
+      - name: Pull Vercel production environment
+        run: vercel pull --yes --environment=production --token=${{ secrets.VERCEL_TOKEN }}
+
+      - name: Build Vercel production bundle
+        run: vercel build --prod --token=${{ secrets.VERCEL_TOKEN }}
+
+      - name: Deploy prebuilt bundle to Vercel production
+        run: vercel deploy --prebuilt --prod --token=${{ secrets.VERCEL_TOKEN }}
