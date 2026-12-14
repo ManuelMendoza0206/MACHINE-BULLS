@@ -160,3 +160,45 @@ Las cuatro mejoras priorizadas (**P0-1**, **P0-2**, **P1-3**, **P1-4**) fueron i
 2. **Fallback silencioso de `target_aesthetic` (P2):** si una estética solicitada no existe en el guardarropa, continúa devolviendo el resto del armario sin nota explícita en `reason`.
 3. **Accesorios obligatorios con delta negativo:** si el usuario solo tiene un zapato/bolso incompatible en color o embedding para cierto núcleo, sigue acoplándolo al outfit.
 4. **Evaluación estética humana pendiente (P2):** aunque los tests automatizados y métricas proxy muestran mejoras consistentes, la calidad estética percibida debe validarse con evaluación ciega humana sobre prendas reales del catálogo.
+
+---
+
+## 7. Cierre de Validación Técnica (Commit `2e4418f`)
+
+Validación técnica ejecutada sobre el estado exacto del commit `2e4418f` **sin modificar la lógica, pesos ni reglas del recomendador**.
+
+### 7.1 Regresión sobre la suite completa del backend (`uv run pytest -q`)
+- **Resultado global:** `377 passed, 1 failed` en `57.50 s` (`378` tests totales ejecutados).
+- **Regresión detectada:** `tests/test_outfit_feedback.py::test_recommender_disliked_combination_is_excluded` falló al verificar la presencia previa de `{"top-1", "bot-1"}` junto a `{"top-2", "bot-1"}`.
+  - **Causa exacta:** el fixture del test define `top-1` (`[0.1, 0.2]`) y `top-2` (`[0.2, 0.3]`) ambos con el mismo color `#111111` y estética `"casual"`. Como su similitud coseno es `0.9923` y el color es idéntico (`vis_sim = 0.995 >= _VISUAL_DUPLICATE_THRESHOLD`), la supresión de duplicados visuales de P1-4 descartó `{"top-1", "bot-1"}` antes incluso de aplicar el `dislike`.
+
+### 7.2 Comportamiento del Top-K y prendas compartidas
+| Escenario de prueba (`limit=6`) | Resultado observado | Conclusión |
+| :--- | :--- | :--- |
+| **`2a` 1 pantalón × 4 tops visualmente distintos** (`bot-black` compartido) | `4 / 4` outfits devueltos (`top-white`, `top-red`, `top-olive`, `top-navy`) | Compartir una prenda **no** penaliza ni elimina alternativas visualmente distintas. |
+| **`2b` 2 clústeres de tops con 4 duplicados c/u × 2 bottoms distintos** | `4` outfits devueltos (`white-shirt+slacks`, `black-tee+jeans`, `white-shirt+jeans`, `black-tee+slacks`) | Coherente con la decisión de producto: devuelve las `4` combinaciones visualmente diferenciadas sin rellenar hasta `6` con duplicados. |
+| **`2c` 3 looks distintos únicos** | `3 / 3` outfits devueltos | No recorta de más cuando no hay duplicados. |
+
+### 7.3 Rendimiento y profiling por tamaño de guardarropa
+
+Medición con caché `_COMBO_SCORES_CACHE` fría (`cold`) y caliente (`warm`):
+
+| Tamaño de guardarropa | Combos | `gen` (ms) | `rank+mmr` fría (ms) | Total fría (ms) | Total caliente (ms) |
+| :--- | :---: | :---: | :---: | :---: | :---: |
+| **Small** (`8`: 3T/3B/1O/1S/0Bg) | `18` | `0.01` | `4.47` | `4.48` | `3.34` |
+| **Medium** (`15`: 4T/4B/2O/3S/2Bg) | `275` | `9.46` | `88.15` | `97.61` | `70.86` |
+| **Large** (`32`: 8T/8B/8O/8S/0Bg) | `1,152` | `318.91` | `384.38` | **`703.31`** | **`577.79`** |
+| **XLarge** (`40`: 8T/8B/8O/8S/8Bg) | `2,387` | `1,379.35` | `806.09` | **`2,185.47`** | **`1,860.19`** |
+
+**Causa raíz del cuello de botella (`cProfile` sobre `XLarge`, `8.579 s` bajo profiler, `77.19 M` llamadas):**
+1. **`79.5%` del tiempo total (`6.823 s`)** ocurre en `_cosine()` (`207,996` llamadas y `22.4 M` iteraciones en generadores Python puros), porque `_mejores_accesorios` invoca `embedding_score` dentro de `_combinaciones` (explicando los `1,379 ms` de `gen` en `40` prendas) y `rank` vuelve a recalcularlo para cada combo.
+2. `_seleccionar_con_diversidad` calcula `_outfit_visual_signature` para los `2,387` combos completos (`0.386 s` bajo profiler) en lugar de acotar el pool a los mejores candidatos ya ordenados.
+3. Con `>= 32` prendas activas, el endpoint supera el umbral SLO de `500 ms` configurado en `MetricsMiddleware`.
+
+### 7.4 Recomendaciones técnicas pendientes (justificadas por mediciones)
+1. **Corregir la regresión de `test_outfit_feedback.py` (prioritario antes de Etapa 2):** evitar que la supresión estricta de duplicados visuales (`>= 0.985`) se dispare en vectores de baja dimensión (`dim < 8`) o cuando existen menos candidatos totales que `limit`, manteniendo intacta la supresión en embeddings reales (`128-D` / `512-D`).
+2. **Optimización de latencia (justificada para `>= 30` prendas):**
+   - Precomputar una sola vez por request la matriz de similitud coseno entre pares de prendas (`N <= 48` → como máximo `1,128` productos punto frente a `207,996` llamadas actuales) y la de colores `score_pair`.
+   - Calcular `_outfit_visual_signature` solo sobre un pool acotado de candidatos top (por ejemplo `rankeados[:max(limit * 10, 60)]`) en vez de los `2,387` combos.
+3. **Etapa 2 (P2):** diferenciar `casual` vs `university`, informar fallback de `target_aesthetic` en `reason` y permitir omitir el accesorio único si empeora compatibilidad.
+4. **Etapa 3 (Evaluación humana):** evaluación ciega con `15–20` prendas reales para validar calidad estética percibida.
