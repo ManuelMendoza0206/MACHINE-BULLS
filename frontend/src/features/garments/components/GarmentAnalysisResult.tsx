@@ -6,6 +6,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { Badge } from '@/components/ui/badge';
 import { Progress } from '@/components/ui/progress';
 import { Button } from '@/components/ui/button';
+import { toast } from '@/components/ui/sonner';
 import { GarmentCard } from '@/features/garments/components/GarmentCard';
 import { useUploadGarment } from '@/features/garments/hooks/useUploadGarment';
 import { updateGarment } from '@/features/garments/api/updateGarment';
@@ -160,8 +161,12 @@ export function GarmentAnalysisResult({
           processed_image_base64: adjustedImageUrl ?? undefined,
         });
         nextProcessedUrl = updated.processed_image_url;
-      } catch {
-        setSaveError('No pudimos guardar tus cambios en el servidor. Intenta de nuevo.');
+      } catch (err) {
+        const message =
+          describeGarmentError(err) ||
+          'No pudimos guardar tus cambios en el servidor. Intenta de nuevo.';
+        setSaveError(message);
+        toast.error(message);
         setIsSaving(false);
         return;
       } finally {
@@ -176,6 +181,7 @@ export function GarmentAnalysisResult({
       processed_image_url: nextProcessedUrl,
     };
     setConfirmed(true);
+    toast.success('Prenda guardada en tu armario.');
     onConfirmed(result);
   };
 

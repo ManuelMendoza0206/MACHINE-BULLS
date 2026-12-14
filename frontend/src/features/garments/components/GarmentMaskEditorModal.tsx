@@ -18,6 +18,8 @@ interface Point {
   y: number;
 }
 
+const MAX_EDITOR_DIMENSION = 1280;
+
 export function GarmentMaskEditorModal({
   isOpen,
   imageUrl,
@@ -44,8 +46,13 @@ export function GarmentMaskEditorModal({
     const img = originalImageRef.current;
     if (!canvas || !img) return;
 
-    canvas.width = img.naturalWidth || 500;
-    canvas.height = img.naturalHeight || 500;
+    const rawW = img.naturalWidth || 500;
+    const rawH = img.naturalHeight || 500;
+    const maxSide = Math.max(rawW, rawH);
+    const scale = maxSide > MAX_EDITOR_DIMENSION ? MAX_EDITOR_DIMENSION / maxSide : 1;
+
+    canvas.width = Math.max(1, Math.round(rawW * scale));
+    canvas.height = Math.max(1, Math.round(rawH * scale));
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
 

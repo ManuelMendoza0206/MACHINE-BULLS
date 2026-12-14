@@ -5,6 +5,7 @@ import { http, HttpResponse } from 'msw';
 import { server } from '../../fixtures/msw/server';
 import { renderWithProviders } from '../../utils/renderWithProviders';
 import { GarmentAnalysisResult } from '@/features/garments/components/GarmentAnalysisResult';
+import { toast } from '@/components/ui/sonner';
 import { detectBlur } from '@/lib/vision/detectBlur';
 import garmentFixture from '../../fixtures/api/garmentUploadResponse.json';
 
@@ -121,5 +122,32 @@ describe('GarmentAnalysisResult', () => {
 
     await userEvent.click(screen.getByRole('button', { name: /cancelar/i }));
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it('shows toast.error and inline alert when PATCH fails during confirm', async () => {
+    detectBlurMock.mockResolvedValue({ isBlurry: false, varianceScore: 500 });
+    const toastErrorSpy = vi.spyOn(toast, 'error').mockImplementation(() => '');
+    const onConfirmed = vi.fn();
+    server.use(
+      http.patch('*/api/v1/garments/:id', () =>
+        HttpResponse.json({ message: 'Error interno' }, { status: 500 })
+      )
+    );
+
+    renderWithProviders(
+      <GarmentAnalysisResult file={file} onConfirmed={onConfirmed} onSettled={vi.fn()} />
+    );
+
+    const input = await screen.findByDisplayValue('shirt');
+    await userEvent.clear(input);
+    await userEvent.type(input, 'jacket');
+    await userEvent.click(screen.getByRole('button', { name: /confirmar/i }));
+
+    const alert = await screen.findByRole('alert');
+    expect(alert).toBeInTheDocument();
+    expect(toastErrorSpy).toHaveBeenCalledWith(alert.textContent);
+    expect(onConfirmed).not.toHaveBeenCalled();
+
+    toastErrorSpy.mockRestore();
   });
 });

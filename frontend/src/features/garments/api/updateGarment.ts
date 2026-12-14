@@ -32,7 +32,7 @@ export function updateGarment(
       path: `/api/v1/garments/${encodeURIComponent(garmentId)}`,
       method: 'PATCH',
       body: payload as unknown as Record<string, unknown>,
-      timeoutMs: 15_000,
+      timeoutMs: payload.processed_image_base64 ? 45_000 : 15_000,
       signal,
     },
     GarmentSummarySchema
