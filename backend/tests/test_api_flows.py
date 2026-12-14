@@ -455,10 +455,16 @@ def test_vton_sin_outfit_ni_layers_da_400(client: Any) -> None:
 
 
 def test_vton_pose_invalida_da_422_con_causa(client: Any, demo_user_id: str, monkeypatch: Any) -> None:
-    """Protocolo 4.1.5: sin A-Pose rechaza 422 con razon actionable en detalle."""
+    """Una foto que no supera la validacion permisiva rechaza con causa."""
+    from services.pose_check import PoseCheck
+
     # POSE_VALIDATION se lee EN RUNTIME por pose_check (services/pose_check.py),
     # no via `settings` frozen: por eso monkeypatch.setenv es efectivo aca.
     monkeypatch.setenv("POSE_VALIDATION", "on")
+    monkeypatch.setattr(
+        "services.pose_check.validate_apose",
+        lambda _image: PoseCheck(ok=False, reason="no se distingue el torso"),
+    )
 
     _upload(client, nombre="remera")  # azul -> top
     _upload(client, nombre="pantalon", color=(200, 30, 30))  # rojo -> bottom
@@ -472,7 +478,8 @@ def test_vton_pose_invalida_da_422_con_causa(client: Any, demo_user_id: str, mon
         files={"user_image": (nombre, buf, "image/jpeg")},
     )
     assert rv.status_code == 422
-    assert "A-Pose invalida" in rv.json()["detail"]
+    assert "No se pudo validar la foto para el probador" in rv.json()["detail"]
+    assert "no se distingue el torso" in rv.json()["detail"]
 
 
 def test_vton_historial_jobs_vacio(client: Any) -> None:
@@ -557,18 +564,29 @@ def test_me_vton_photo_upload_default_reuse_and_delete(
     r_no_photo = client.post("/api/v1/vton/try-on", data={"outfit_id": outfit_id})
     assert r_no_photo.status_code == 400
 
-    # Validacion A-Pose activa rechaza foto sin postura valida con 422
+    # La validacion activa rechaza una foto no valida con 422.
     monkeypatch.setenv("POSE_VALIDATION", "on")
+    from services.pose_check import PoseCheck
+
+    monkeypatch.setattr(
+        "api.me.validate_apose",
+        lambda _image: PoseCheck(ok=False, reason="no se distingue el torso"),
+    )
     n_bad, b_bad = _jpg_bytes(color=(180, 180, 180), nombre="sin_pose")
     r_bad = client.post(
         "/api/v1/me/vton-photo",
         files={"user_image": (n_bad, b_bad, "image/jpeg")},
     )
     assert r_bad.status_code == 422
-    assert "A-Pose invalida" in r_bad.json()["detail"]
+    assert "No se pudo validar la foto para el probador" in r_bad.json()["detail"]
+    assert "no se distingue el torso" in r_bad.json()["detail"]
 
     # Subida valida guarda foto privada por defecto
     monkeypatch.setenv("POSE_VALIDATION", "off")
+    monkeypatch.setattr(
+        "api.me.validate_apose",
+        lambda _image: PoseCheck(ok=True, details={"validacion": "test"}),
+    )
     n_ok, b_ok = _jpg_bytes(color=(150, 120, 100), nombre="perfil_vton")
     r_ok = client.post(
         "/api/v1/me/vton-photo",

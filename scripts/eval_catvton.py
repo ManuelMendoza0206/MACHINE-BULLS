@@ -95,13 +95,11 @@ def run_benchmark(
     runs = []
 
     missing_samples = [p for p in [human_img, *(g["path"] for g in garments)] if not p.exists()]
-    if missing_samples:
+    if missing_samples and not dry_run:
         raise FileNotFoundError(f"Faltan muestras CatVTON: {missing_samples}")
     output_dir = output_path.parent / f"{output_path.stem}_images"
 
     for g in garments:
-        if not g["path"].exists():
-            continue
         for steps in steps_sweep:
             for guidance in guidance_sweep:
                 start_t = time.perf_counter()
