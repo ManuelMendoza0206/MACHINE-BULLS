@@ -19,8 +19,8 @@ outfit quedara sin capas soportables, el job falla con mensaje claro.
 
 from __future__ import annotations
 
-import logging
 import io
+import logging
 import traceback
 
 import numpy as np
