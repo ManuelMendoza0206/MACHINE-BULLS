@@ -45,13 +45,20 @@ RUN sh -c 'for i in 1 2 3 4; do if /app/.venv/bin/python -c "from transformers i
 RUN sh -c 'for i in 1 2 3 4; do if /app/.venv/bin/python -c "from rembg import new_session; \
   new_session('"'"'isnet-general-use'"'"')"; then exit 0; fi; sleep 15; done; exit 1'
 
+# 3c) Bake del modelo MediaPipe PoseLandmarker (~9MB) para validacion A-Pose en la nube sin depender de volumen.
+RUN sh -c 'for i in 1 2 3 4; do if python3 -c "import os, urllib.request; \
+  p = '"'"'/app/pose_landmarker_full.task'"'"'; \
+  urllib.request.urlretrieve('"'"'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_full/float16/latest/pose_landmarker_full.task'"'"', p); \
+  assert os.path.getsize(p) > 5_000_000"; then exit 0; fi; sleep 10; done; exit 1'
+
 # 4) Código de la app y adaptador entrenado. main:app vive en src/ (igual que el dev local).
 COPY src ./src
 COPY models ./models
 COPY migrations ./migrations
 COPY scripts ./scripts
 ENV PATH="/app/.venv/bin:$PATH" \
-  HF_HUB_OFFLINE=1
+  HF_HUB_OFFLINE=1 \
+  POSE_MODEL_PATH=/app/pose_landmarker_full.task
 
 WORKDIR /app/src
 EXPOSE 8000
