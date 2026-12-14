@@ -11,7 +11,7 @@ export default function WardrobePage(): JSX.Element {
       {/* Bento Header: Alineación horizontal y vertical completa */}
       <section
         aria-label="Cabecera del Armario"
-        className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch"
+        className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start"
       >
         <BentoCard className="lg:col-span-7 p-6 sm:p-8 rounded-3xl justify-between border-border/80 bg-background/85 shadow-sm">
           <div className="space-y-3">
