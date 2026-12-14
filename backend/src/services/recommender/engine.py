@@ -195,7 +195,7 @@ _OCCASION_RULES: dict[str, dict[str, Any]] = {
     },
     "university": {
         "match": {"casual", "vintage", "soft boy", "minimalist", "streetwear"},
-        "clash": {"formal"},
+        "clash": {"formal", "elegant"},
         "label": "universidad",
     },
     "casual": {
@@ -269,10 +269,15 @@ def _rankear_y_explicar_combos(
                 positions = {str(g.get("position") or "").strip().lower() for g in capas}
                 has_formal_piece = (
                     "dress" in positions
-                    or bool(subcategories & {"blazer", "coat", "suit", "heels", "dress shirt"})
+                    or bool(subcategories & {"blazer", "coat", "suit", "heels", "dress shirt", "shirt"})
+                )
+                has_informal_piece = bool(
+                    subcategories & {"hoodie", "joggers", "shorts", "sweatpants", "tracksuit"}
                 )
                 if occ_lower in ("sport", "outdoor") and has_formal_piece:
                     score = max(0.0, score - 0.30)
+                elif occ_lower in ("work", "formal") and has_informal_piece:
+                    score = max(0.0, score - 0.25)
                 elif estetica_norm in rules["match"]:
                     occasion_match = True
                     score = min(1.0, score + (0.18 if occ_lower not in ("university", "casual") else 0.10))

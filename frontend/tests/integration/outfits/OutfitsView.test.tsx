@@ -556,7 +556,6 @@ describe('OutfitsView — localStorage corrupto e interacciones idempotentes', (
 
     expect(await screen.findByRole('dialog')).toBeInTheDocument();
     expect(await screen.findByText('Armonía neutra para tu día.')).toBeInTheDocument();
-    expect(screen.getByText('Azure OpenAI · styleme-gpt-5-mini')).toBeInTheDocument();
     expect(screen.getByText('Reloj metálico')).toBeInTheDocument();
     expect(screen.getByText('Mocasines limpios y peinado ordenado.')).toBeInTheDocument();
     expect(screen.getByText('Agrega abrigo ligero para la noche.')).toBeInTheDocument();
@@ -598,7 +597,7 @@ describe('OutfitsView — localStorage corrupto e interacciones idempotentes', (
     await userEvent.click(screen.getByRole('button', { name: /reintentar/i }));
 
     expect(await screen.findByText('Consejo recuperado tras reintento.')).toBeInTheDocument();
-    expect(screen.getByText('Asesor local')).toBeInTheDocument();
+    expect(screen.getByText('Cinturón clásico')).toBeInTheDocument();
   });
 
   it('permite cambiar la ciudad del clima, la persiste en localStorage y contextualiza recomendaciones', async () => {

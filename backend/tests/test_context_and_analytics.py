@@ -96,6 +96,95 @@ def test_recommender_sport_occasion_prioritizes_sporty_and_is_honest_on_fallback
     assert "sin prendas específicas de deporte" in fallback_outfits[0]["reason"].lower()
 
 
+def test_recommender_all_occasions_scores_and_guards():
+    wardrobe = [
+        {
+            "id": "w-top-formal",
+            "position": "top",
+            "subcategory": "shirt",
+            "colors": [{"hex": "#FFFFFF", "pct": 1.0, "h": 0, "s": 0.0, "v": 100.0}],
+            "embedding": [0.1] * 128,
+            "aesthetic": "formal",
+        },
+        {
+            "id": "w-bottom-formal",
+            "position": "bottom",
+            "subcategory": "pants",
+            "colors": [{"hex": "#111827", "pct": 1.0, "h": 220, "s": 40.0, "v": 15.0}],
+            "embedding": [0.1] * 128,
+            "aesthetic": "formal",
+        },
+        {
+            "id": "w-top-sport",
+            "position": "top",
+            "subcategory": "t-shirt",
+            "colors": [{"hex": "#1F2937", "pct": 1.0, "h": 215, "s": 28.0, "v": 20.0}],
+            "embedding": [0.2] * 128,
+            "aesthetic": "gorpcore",
+        },
+        {
+            "id": "w-bottom-sport",
+            "position": "bottom",
+            "subcategory": "joggers",
+            "colors": [{"hex": "#374151", "pct": 1.0, "h": 217, "s": 19.0, "v": 32.0}],
+            "embedding": [0.2] * 128,
+            "aesthetic": "gorpcore",
+        },
+        {
+            "id": "w-top-party",
+            "position": "top",
+            "subcategory": "jacket",
+            "colors": [{"hex": "#000000", "pct": 1.0, "h": 0, "s": 0.0, "v": 0.0}],
+            "embedding": [0.3] * 128,
+            "aesthetic": "starboy",
+        },
+        {
+            "id": "w-bottom-party",
+            "position": "bottom",
+            "subcategory": "jeans",
+            "colors": [{"hex": "#1E293B", "pct": 1.0, "h": 217, "s": 33.0, "v": 23.0}],
+            "embedding": [0.3] * 128,
+            "aesthetic": "starboy",
+        },
+        {
+            "id": "w-top-casual",
+            "position": "top",
+            "subcategory": "sweater",
+            "colors": [{"hex": "#E5E7EB", "pct": 1.0, "h": 220, "s": 2.0, "v": 90.0}],
+            "embedding": [0.4] * 128,
+            "aesthetic": "casual",
+        },
+        {
+            "id": "w-bottom-casual",
+            "position": "bottom",
+            "subcategory": "jeans",
+            "colors": [{"hex": "#3B82F6", "pct": 1.0, "h": 217, "s": 76.0, "v": 96.0}],
+            "embedding": [0.4] * 128,
+            "aesthetic": "casual",
+        },
+    ]
+
+    expected_aesthetics = {
+        "work": {"formal"},
+        "sport": {"gorpcore"},
+        "party": {"starboy"},
+        "university": {"casual"},
+        "casual": {"casual"},
+    }
+    for occ, valid_aesthetics in expected_aesthetics.items():
+        res = recommend_outfits(wardrobe, occasion=occ, limit=6)
+        assert len(res) >= 1
+        assert res[0]["aesthetic"].lower() in valid_aesthetics
+        for item in res:
+            assert 0.0 <= item["chromatic_score"] <= 1.0
+            assert 0.0 <= item["embedding_score"] <= 1.0
+            assert 0.0 <= item["_score"] <= 1.0
+            if occ == "sport":
+                assert all(g.get("subcategory") != "shirt" for g in item["garments"])
+            if occ == "work":
+                assert all(g.get("subcategory") != "joggers" for g in item["garments"])
+
+
 def test_outfit_wear_and_history():
     session = SessionLocal()
     try:
