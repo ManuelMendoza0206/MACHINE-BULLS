@@ -262,11 +262,11 @@ function OutfitCard({
         </div>
       </div>
 
-      <div className="pt-5 mt-4 border-t border-border/60 flex items-center gap-2">
+      <div className="pt-5 mt-4 border-t border-border/60 flex flex-wrap items-center gap-2">
         <Button
           type="button"
           onClick={() => onTryOn(outfit.outfit_id)}
-          className="flex-1 min-h-11 rounded-full shadow-xs inline-flex items-center justify-center gap-2 font-medium"
+          className="flex-1 min-w-[150px] min-h-11 rounded-full shadow-xs inline-flex items-center justify-center gap-2 font-medium"
         >
           <Sparkles className="h-4 w-4 shrink-0" aria-hidden="true" />
           <span>Probar puesto</span>
