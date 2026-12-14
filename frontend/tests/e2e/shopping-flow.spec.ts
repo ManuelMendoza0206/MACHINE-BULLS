@@ -47,6 +47,7 @@ test('evalúa una prenda de tienda y permite añadirla al armario', async ({ pag
     mimeType: 'image/jpeg',
     buffer: Buffer.from('shopping-e2e-image'),
   });
+  await page.getByRole('button', { name: 'Analizar prenda' }).click();
 
   await expect(page.getByText('La prenda aporta combinaciones nuevas.')).toBeVisible();
   await expect(page.getByText('Prendas compatibles')).toBeVisible();
