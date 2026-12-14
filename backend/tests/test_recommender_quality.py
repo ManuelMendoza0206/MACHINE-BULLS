@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import math
+import time
 
 from services.recommender.chromatic_scorer import score_pair
 from services.recommender.engine import _mejores_accesorios, recommend_outfits
@@ -202,3 +203,43 @@ def test_visual_mmr_suppresses_near_identical_garment_duplicates() -> None:
     ]
     outfits = recommend_outfits(near_dups, limit=6)
     assert 1 <= len(outfits) <= 2
+
+
+def test_dislike_preserves_visually_similar_alternative() -> None:
+    """Rechazar un outfit no debe impedir recomendar otra prenda distinta visualmente parecida."""
+    color_c = [_color(0.0, 0.0, 10.0, "#111111")]
+    garments = [
+        {"id": "top-1", "position": "top", "colors": color_c, "embedding": [0.1, 0.2], "aesthetic": "casual"},
+        {"id": "top-2", "position": "top", "colors": color_c, "embedding": [0.2, 0.3], "aesthetic": "casual"},
+        {"id": "bot-1", "position": "bottom", "colors": color_c, "embedding": [0.3, 0.4], "aesthetic": "casual"},
+    ]
+    res = recommend_outfits(garments, disliked_combinations=[{"top-1", "bot-1"}], limit=6)
+    combo_ids = [{g["id"] for g in o["garments"]} for o in res]
+    assert {"top-1", "bot-1"} not in combo_ids
+    assert {"top-2", "bot-1"} in combo_ids
+
+
+def test_large_wardrobe_latency_under_slo() -> None:
+    """Un guardarropa grande (32 prendas) debe responder por debajo del SLO de 500 ms."""
+    aes_list = ["casual", "formal", "gorpcore", "streetwear", "old money"]
+    wardrobe = []
+    idx = 0
+    for pos in ("top", "bottom", "outerwear", "footwear"):
+        for i in range(8):
+            wardrobe.append(
+                {
+                    "id": f"{pos}-{i}",
+                    "position": pos,
+                    "aesthetic": aes_list[idx % len(aes_list)],
+                    "pattern": "solid",
+                    "colors": [_color((idx * 37) % 360, 20 + (idx * 17) % 70, 20 + (idx * 23) % 75)],
+                    "embedding": _unit_vec((idx * 29) % 180),
+                }
+            )
+            idx += 1
+
+    t0 = time.perf_counter()
+    res = recommend_outfits(wardrobe, limit=6)
+    elapsed_ms = (time.perf_counter() - t0) * 1000
+    assert len(res) == 6
+    assert elapsed_ms < 500.0

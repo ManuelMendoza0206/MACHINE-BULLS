@@ -202,3 +202,29 @@ Medición con caché `_COMBO_SCORES_CACHE` fría (`cold`) y caliente (`warm`):
    - Calcular `_outfit_visual_signature` solo sobre un pool acotado de candidatos top (por ejemplo `rankeados[:max(limit * 10, 60)]`) en vez de los `2,387` combos.
 3. **Etapa 2 (P2):** diferenciar `casual` vs `university`, informar fallback de `target_aesthetic` en `reason` y permitir omitir el accesorio único si empeora compatibilidad.
 4. **Etapa 3 (Evaluación humana):** evaluación ciega con `15–20` prendas reales para validar calidad estética percibida.
+
+---
+
+## 8. Corrección de Regresión y Optimización de Rendimiento (Post-`914f497`)
+
+### 8.1 Regresión de feedback resuelta sin debilitar la detección de duplicados
+- **Causa corregida:** en lugar de desactivar la supresión para embeddings cortos o pocos combos, `_is_visual_near_duplicate` ahora evalúa únicamente las prendas **que difieren en la misma posición** (`cos_sim >= 0.998` y `color_sim >= 0.98`) dentro de outfits con igual estética y estructura.
+- **Resultado:** `test_recommender_disliked_combination_is_excluded` vuelve a pasar (`{"top-1", "bot-1"}` excluido y `{"top-2", "bot-1"}` conservado), `test_dislike_preserves_visually_similar_alternative` verifica la prioridad del feedback sobre la similitud visual, y el caso `7d` (6 remeras negras casi idénticas) sigue suprimiendo duplicados reales (`1` outfit representativo).
+- **Suite completa del backend (`uv run pytest -q`):** **`380 passed, 0 failed`** en `60.33 s`.
+
+### 8.2 Comparativa de latencia (Antes vs. Después)
+
+Con precomputación única por request (`_build_garment_similarity_tables`: `pair_chroma`, `pair_emb`, `pair_cos`, `pair_color_sim`) + firmas visuales cacheadas sobre un pool acotado `max(limit * 10, 60)`:
+
+| Tamaño de guardarropa | Antes fría (ms) | Después fría (ms) | Después caliente (ms) | Aceleración (fría) | Prendas únicas / `avg_jaccard` |
+| :--- | :---: | :---: | :---: | :---: | :---: |
+| **Small** (`8`: 3T/3B/1O/1S/0Bg) | `4.48` | **`3.75`** | **`3.35`** | `1.2×` | `8` / `0.3200` |
+| **Medium** (`15`: 4T/4B/2O/3S/2Bg) | `97.61` | **`15.77`** | **`14.70`** | **`6.2×`** | `14` / `0.1314` |
+| **Large** (`32`: 8T/8B/8O/8S/0Bg) | `703.31` | **`37.93`** | **`33.94`** | **`18.5×`** | `20` / `0.0000` (SLO `< 500 ms` cumplido) |
+| **XLarge** (`40`: 8T/8B/8O/8S/8Bg) | `2,185.47` | **`89.00`** | **`78.59`** | **`24.5×`** | `24` / `0.0179` (`< 100 ms`) |
+
+- **Escenario realista 15 prendas:** `16.12 ms` (fría), `14/15` prendas únicas, `avg_jaccard = 0.1083`, scores `[0.8452, 0.9314]`.
+
+### 8.3 Riesgo / Limitación del pool acotado (`pool_size = max(limit * 10, 60)`)
+- En guardarropas grandes (`>= 32` prendas, `1,152–2,387` combos), acotar MMR a los `60` primeros candidatos por `_score` mantiene la latencia bajo `90 ms` sin pérdida de diversidad en armarios balanceados (`24` prendas únicas en `XLarge`).
+- **Escenario límite identificado:** si un armario muy sesgado tiene `>= 60` combinaciones de muy alto score concentradas en 2–3 prendas neutras idénticas o de la misma estética, una combinación minoritaria pero visualmente distinta ubicada por debajo del puesto `#60` no entraría al pool de MMR. Mitigarlo en el futuro requeriría deduplicar núcleos idénticos antes de cortar el pool, si el caso aparece en datos reales.

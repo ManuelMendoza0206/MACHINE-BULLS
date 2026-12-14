@@ -25,6 +25,7 @@ from services.recommender.chromatic_scorer import (
     _resolve_hsv,
     embedding_score,
     score_outfit,
+    score_pair,
 )
 
 WEIGHTS = {"chromatic": 0.6, "embedding": 0.4}
@@ -62,10 +63,124 @@ def _por_posicion(garments: list[dict[str, Any]]) -> dict[GarmentPosition, list[
     return agrupadas
 
 
+def _build_garment_similarity_tables(garments: list[dict[str, Any]]) -> dict[str, Any]:
+    """Precalcula similitudes cromaticas, de embedding y firmas HSV por prenda una sola vez."""
+    unit_embs: dict[str, list[float]] = {}
+    hsv_vecs: dict[str, list[float]] = {}
+    items_by_id: dict[str, dict[str, Any]] = {}
+
+    for g in garments:
+        gid = g.get("id")
+        if not gid or gid in items_by_id:
+            continue
+        items_by_id[gid] = g
+
+        emb = g.get("embedding")
+        if emb:
+            norm = math.sqrt(sum(x * x for x in emb))
+            if norm > 0:
+                unit_embs[gid] = [x / norm for x in emb]
+
+        colors = g.get("colors") or []
+        if colors:
+            h, s, v = _resolve_hsv(colors[0])
+            rad = math.radians(h)
+            vec = [math.cos(rad), math.sin(rad), s / 100.0, v / 100.0]
+            h_norm = math.sqrt(sum(x * x for x in vec))
+            hsv_vecs[gid] = [x / h_norm for x in vec] if h_norm > 0 else [0.0, 0.0, 0.0, 0.0]
+
+    ids = sorted(items_by_id.keys())
+    pair_chroma: dict[tuple[str, str], float] = {}
+    pair_emb: dict[tuple[str, str], float] = {}
+    pair_cos: dict[tuple[str, str], float] = {}
+    pair_color_sim: dict[tuple[str, str], float] = {}
+
+    for i in range(len(ids)):
+        id_a = ids[i]
+        ga = items_by_id[id_a]
+        cols_a = ga.get("colors") or []
+        ua = unit_embs.get(id_a)
+        ha = hsv_vecs.get(id_a)
+        for j in range(i + 1, len(ids)):
+            id_b = ids[j]
+            gb = items_by_id[id_b]
+            key = (id_a, id_b)
+            pair_chroma[key] = score_pair(cols_a, gb.get("colors") or [])
+
+            ub = unit_embs.get(id_b)
+            if ua is not None and ub is not None and len(ua) == len(ub):
+                cos_val = sum(x * y for x, y in zip(ua, ub))
+                pair_cos[key] = max(0.0, min(1.0, cos_val))
+                pair_emb[key] = max(0.0, min(1.0, (cos_val + 1.0) / 2.0))
+
+            hb = hsv_vecs.get(id_b)
+            if ha is not None and hb is not None:
+                c_sim = sum(x * y for x, y in zip(ha, hb))
+                pair_color_sim[key] = max(0.0, min(1.0, c_sim))
+
+    return {
+        "unit_embs": unit_embs,
+        "hsv_vecs": hsv_vecs,
+        "pair_chroma": pair_chroma,
+        "pair_emb": pair_emb,
+        "pair_cos": pair_cos,
+        "pair_color_sim": pair_color_sim,
+    }
+
+
+def _fast_outfit_chroma(combo: list[dict[str, Any]], tables: dict[str, Any] | None) -> float:
+    if len(combo) < 2:
+        return 0.8
+    if tables is None:
+        return score_outfit(combo)
+    pair_chroma = tables["pair_chroma"]
+    total = 0.0
+    count = 0
+    for i in range(len(combo)):
+        id_a = combo[i].get("id")
+        if not id_a:
+            return score_outfit(combo)
+        for j in range(i + 1, len(combo)):
+            id_b = combo[j].get("id")
+            if not id_b:
+                return score_outfit(combo)
+            key = (id_a, id_b) if id_a < id_b else (id_b, id_a)
+            val = pair_chroma.get(key)
+            if val is None:
+                return score_outfit(combo)
+            total += val
+            count += 1
+    return min(1.0, max(0.0, total / count)) if count else 0.8
+
+
+def _fast_outfit_emb(combo: list[dict[str, Any]], tables: dict[str, Any] | None) -> float:
+    if tables is None:
+        return embedding_score([g["embedding"] for g in combo if g.get("embedding")])
+    unit_embs = tables["unit_embs"]
+    pair_emb = tables["pair_emb"]
+    emb_ids = [g["id"] for g in combo if g.get("id") in unit_embs]
+    if len(emb_ids) < 2:
+        return 0.5
+    total = 0.0
+    count = 0
+    for i in range(len(emb_ids)):
+        id_a = emb_ids[i]
+        for j in range(i + 1, len(emb_ids)):
+            id_b = emb_ids[j]
+            key = (id_a, id_b) if id_a < id_b else (id_b, id_a)
+            val = pair_emb.get(key)
+            if val is None:
+                return embedding_score([g["embedding"] for g in combo if g.get("embedding")])
+            total += val
+            count += 1
+    return min(1.0, max(0.0, total / count)) if count else 0.5
+
+
 def _mejores_accesorios(
     nucleo: list[dict[str, Any]],
     candidatos: list[dict[str, Any]],
     max_items: int,
+    tables: dict[str, Any] | None = None,
 ) -> list[dict[str, Any] | None]:
     """Selecciona los mejores complementos por afinidad multimodal (cromatico + embedding)."""
     if not candidatos:
@@ -75,8 +190,8 @@ def _mejores_accesorios(
 
     def _accessory_score(item: dict[str, Any]) -> float:
         combo = [*nucleo, item]
-        chroma = score_outfit(combo)
-        emb = embedding_score([g["embedding"] for g in combo if g.get("embedding")])
+        chroma = _fast_outfit_chroma(combo, tables)
+        emb = _fast_outfit_emb(combo, tables)
         return WEIGHTS["chromatic"] * chroma + WEIGHTS["embedding"] * emb
 
     rankeados = sorted(candidatos, key=_accessory_score, reverse=True)
@@ -89,12 +204,15 @@ def _acoplar_complementos(
     bags: list[dict[str, Any]],
     shoes_fijos: bool = False,
     bags_fijos: bool = False,
+    tables: dict[str, Any] | None = None,
 ) -> list[list[dict[str, Any]]]:
     """Acopla calzado y bolso sobre nucleos de cuerpo evitando explosion combinatoria."""
     combos: list[list[dict[str, Any]]] = []
     for nucleo in nucleos:
         shoes_opt: list[dict[str, Any] | None] = (
-            list(shoes) if shoes_fijos and shoes else _mejores_accesorios(nucleo, shoes, max_items=2)
+            list(shoes)
+            if shoes_fijos and shoes
+            else _mejores_accesorios(nucleo, shoes, max_items=2, tables=tables)
         )
         for shoe in shoes_opt:
             base = [*nucleo, shoe] if shoe is not None else list(nucleo)
@@ -102,7 +220,7 @@ def _acoplar_complementos(
                 for bag in bags:
                     combos.append([*base, bag])
             elif bags:
-                mejores_bags = _mejores_accesorios(base, bags, max_items=2)
+                mejores_bags = _mejores_accesorios(base, bags, max_items=2, tables=tables)
                 for bag in mejores_bags:
                     if bag is not None:
                         combos.append([*base, bag])
@@ -115,6 +233,7 @@ def _acoplar_complementos(
 
 def _combinaciones(
     agrupadas: dict[GarmentPosition, list[dict[str, Any]]],
+    tables: dict[str, Any] | None = None,
 ) -> list[list[dict[str, Any]]]:
     """Combina prendas con doble ancla: Top+Bottom o Dress (+Outerwear, Footwear y Bag).
 
@@ -145,7 +264,7 @@ def _combinaciones(
             capas = [c for c in (dress, outer) if c is not None]
             nucleos.append(capas)
 
-    return _acoplar_complementos(nucleos, shoes=shoes, bags=bags)
+    return _acoplar_complementos(nucleos, shoes=shoes, bags=bags, tables=tables)
 
 
 def _ordenar_capas(garment_dicts: list[dict[str, Any]]) -> list[dict[str, Any]]:
@@ -235,7 +354,8 @@ _OCCASION_RULES: dict[str, dict[str, Any]] = {
 }
 
 _ACCESSORY_POSITIONS = frozenset({GarmentPosition.BAG.value, GarmentPosition.FOOTWEAR.value})
-_VISUAL_DUPLICATE_THRESHOLD = 0.985
+_VISUAL_EMB_DUP_THRESHOLD = 0.998
+_VISUAL_COLOR_DUP_THRESHOLD = 0.98
 
 
 def _count_occasion_clashes(capas: list[dict[str, Any]], rules: dict[str, Any]) -> int:
@@ -278,9 +398,20 @@ def _is_disliked_combo(
 
 def _outfit_visual_signature(
     garments: list[dict[str, Any]],
+    tables: dict[str, Any] | None = None,
 ) -> tuple[list[float] | None, list[float]]:
-    """Firma visual (embedding promedio + vector HSV promedio) para diversidad visual en MMR."""
-    embs = [g["embedding"] for g in garments if g.get("embedding")]
+    """Firma visual (embedding promedio + vector HSV promedio) reutilizando tablas precalculadas."""
+    unit_embs = tables["unit_embs"] if tables else {}
+    hsv_table = tables["hsv_vecs"] if tables else {}
+
+    embs: list[list[float]] = []
+    for g in garments:
+        gid = g.get("id")
+        if gid and gid in unit_embs:
+            embs.append(unit_embs[gid])
+        elif g.get("embedding"):
+            embs.append(g["embedding"])
+
     mean_emb: list[float] | None = None
     if embs and all(len(e) == len(embs[0]) for e in embs):
         dim = len(embs[0])
@@ -291,6 +422,10 @@ def _outfit_visual_signature(
 
     hsv_vecs: list[list[float]] = []
     for g in garments:
+        gid = g.get("id")
+        if gid and gid in hsv_table:
+            hsv_vecs.append(hsv_table[gid])
+            continue
         colors = g.get("colors") or []
         if not colors:
             continue
@@ -312,28 +447,85 @@ def _outfit_visual_signature(
 def _visual_similarity(
     sig_a: tuple[list[float] | None, list[float]],
     sig_b: tuple[list[float] | None, list[float]],
-) -> tuple[float, bool]:
-    """Devuelve (similitud_visual en [0,1], tiene_embeddings)."""
+) -> float:
+    """Devuelve similitud visual agregada del outfit en [0, 1] para penalizacion MMR."""
     emb_a, hsv_a = sig_a
     emb_b, hsv_b = sig_b
     color_sim = max(0.0, min(1.0, _cosine(hsv_a, hsv_b))) if any(hsv_a) and any(hsv_b) else 0.0
     if emb_a is not None and emb_b is not None:
         emb_sim = max(0.0, min(1.0, _cosine(emb_a, emb_b)))
-        return 0.65 * emb_sim + 0.35 * color_sim, True
-    return color_sim, False
+        return 0.65 * emb_sim + 0.35 * color_sim
+    return color_sim
+
+
+def _is_visual_near_duplicate(
+    cand_garments: list[dict[str, Any]],
+    prev_garments: list[dict[str, Any]],
+    tables: dict[str, Any] | None = None,
+) -> bool:
+    """Detecta si dos outfits de igual forma solo intercambian prendas visualmente casi identicas."""
+    cand_by_pos = {str(g.get("position") or ""): g for g in cand_garments}
+    prev_by_pos = {str(g.get("position") or ""): g for g in prev_garments}
+    if set(cand_by_pos.keys()) != set(prev_by_pos.keys()):
+        return False
+
+    unit_embs = tables["unit_embs"] if tables else {}
+    hsv_table = tables["hsv_vecs"] if tables else {}
+    pair_cos = tables["pair_cos"] if tables else {}
+    pair_color_sim = tables["pair_color_sim"] if tables else {}
+
+    diff_count = 0
+    for pos, cg in cand_by_pos.items():
+        pg = prev_by_pos[pos]
+        cid, pid = cg.get("id"), pg.get("id")
+        if cid and pid and cid == pid:
+            continue
+        diff_count += 1
+
+        # Similitud de embedding de la prenda puntual que difiere
+        cos_sim: float | None = None
+        if cid and pid:
+            key = (cid, pid) if cid < pid else (pid, cid)
+            cos_sim = pair_cos.get(key)
+        if cos_sim is None:
+            ea = unit_embs.get(cid) if cid else cg.get("embedding")
+            eb = unit_embs.get(pid) if pid else pg.get("embedding")
+            if ea and eb and len(ea) == len(eb):
+                cos_sim = max(0.0, min(1.0, _cosine(ea, eb)))
+        if cos_sim is None or cos_sim < _VISUAL_EMB_DUP_THRESHOLD:
+            return False
+
+        # Similitud cromatica HSV de la prenda que difiere
+        c_sim: float | None = None
+        if cid and pid:
+            key = (cid, pid) if cid < pid else (pid, cid)
+            c_sim = pair_color_sim.get(key)
+        if c_sim is None:
+            ha = hsv_table.get(cid) if cid else None
+            hb = hsv_table.get(pid) if pid else None
+            if ha and hb:
+                c_sim = max(0.0, min(1.0, _cosine(ha, hb)))
+        if c_sim is not None and c_sim < _VISUAL_COLOR_DUP_THRESHOLD:
+            return False
+
+    return diff_count >= 0
 
 
 def _seleccionar_con_diversidad(
     rankeados: list[dict[str, Any]],
     limit: int,
     diversity_weight: float = 0.35,
+    tables: dict[str, Any] | None = None,
 ) -> list[dict[str, Any]]:
-    """Re-ranking voraz tipo MMR que combina solapamiento por ID y similitud visual."""
+    """Re-ranking voraz tipo MMR sobre pool acotado combinando IDs y similitud visual."""
     if len(rankeados) <= 1 or limit <= 1:
         return rankeados[:limit]
 
-    signatures = [_outfit_visual_signature(r.get("garments", [])) for r in rankeados]
-    garment_sets = [{g["id"] for g in r.get("garments", []) if "id" in g} for r in rankeados]
+    pool_size = max(limit * 10, 60)
+    pool = rankeados[:pool_size]
+
+    signatures = [_outfit_visual_signature(r.get("garments", []), tables=tables) for r in pool]
+    garment_sets = [{g["id"] for g in r.get("garments", []) if "id" in g} for r in pool]
     core_shapes = [
         (
             _normalize_aesthetic(r.get("aesthetic")),
@@ -343,12 +535,12 @@ def _seleccionar_con_diversidad(
                 if g.get("position") not in _ACCESSORY_POSITIONS
             ),
         )
-        for r in rankeados
+        for r in pool
     ]
 
     selected_indices: list[int] = [0]
     used_garments: set[str] = set(garment_sets[0])
-    remaining = list(range(1, len(rankeados)))
+    remaining = list(range(1, len(pool)))
 
     while remaining and len(selected_indices) < limit:
         best_pos: int | None = None
@@ -370,10 +562,13 @@ def _seleccionar_con_diversidad(
 
             max_vis = 0.0
             is_visual_dup = False
+            cand_garments = pool[idx].get("garments", [])
             for s in selected_indices:
-                vis_sim, has_embs = _visual_similarity(signatures[idx], signatures[s])
+                vis_sim = _visual_similarity(signatures[idx], signatures[s])
                 max_vis = max(max_vis, vis_sim)
-                if has_embs and vis_sim >= _VISUAL_DUPLICATE_THRESHOLD and core_shapes[idx] == core_shapes[s]:
+                if core_shapes[idx] == core_shapes[s] and _is_visual_near_duplicate(
+                    cand_garments, pool[s].get("garments", []), tables=tables
+                ):
                     is_visual_dup = True
                     break
 
@@ -381,7 +576,7 @@ def _seleccionar_con_diversidad(
                 continue
 
             combined_redundancy = 0.55 * id_redundancy + 0.45 * max_vis
-            mmr = (1.0 - diversity_weight) * rankeados[idx]["_score"] - diversity_weight * combined_redundancy
+            mmr = (1.0 - diversity_weight) * pool[idx]["_score"] - diversity_weight * combined_redundancy
             if mmr > best_mmr:
                 best_mmr = mmr
                 best_pos = pos
@@ -393,7 +588,7 @@ def _seleccionar_con_diversidad(
         selected_indices.append(chosen_idx)
         used_garments.update(garment_sets[chosen_idx])
 
-    return [rankeados[i] for i in selected_indices]
+    return [pool[i] for i in selected_indices]
 
 
 def _rankear_y_explicar_combos(
@@ -403,6 +598,7 @@ def _rankear_y_explicar_combos(
     occasion: str | None = None,
     weather: str | None = None,
     limit: int = 6,
+    tables: dict[str, Any] | None = None,
 ) -> list[dict[str, Any]]:
     """Aplica scoring multimodal (cromático + embedding + contexto + feedback) y explicabilidad."""
     pos_by_id = {
@@ -421,8 +617,8 @@ def _rankear_y_explicar_combos(
         if cache_key in _COMBO_SCORES_CACHE:
             chroma, emb = _COMBO_SCORES_CACHE[cache_key]
         else:
-            chroma = score_outfit(capas)
-            emb = embedding_score([g["embedding"] for g in capas if g.get("embedding")])
+            chroma = _fast_outfit_chroma(capas, tables)
+            emb = _fast_outfit_emb(capas, tables)
             if len(_COMBO_SCORES_CACHE) > 5000:
                 _COMBO_SCORES_CACHE.clear()
             _COMBO_SCORES_CACHE[cache_key] = (chroma, emb)
@@ -541,7 +737,7 @@ def _rankear_y_explicar_combos(
         r.pop("_occasion_match", None)
 
     rankeados.sort(key=lambda r: -r["_score"])
-    return _seleccionar_con_diversidad(rankeados, limit)
+    return _seleccionar_con_diversidad(rankeados, limit, tables=tables)
 
 
 def recommend_outfits(
@@ -569,7 +765,9 @@ def recommend_outfits(
             disponibles = filtradas
 
     agrupadas = _por_posicion(disponibles)
-    combos = _combinaciones(agrupadas)
+    active_garments = [g for lst in agrupadas.values() for g in lst]
+    tables = _build_garment_similarity_tables(active_garments)
+    combos = _combinaciones(agrupadas, tables=tables)
     return _rankear_y_explicar_combos(
         combos,
         disliked_combinations=disliked_combinations,
@@ -577,6 +775,7 @@ def recommend_outfits(
         occasion=occasion,
         weather=weather,
         limit=limit,
+        tables=tables,
     )
 
 
@@ -684,6 +883,8 @@ def remix_outfit(
                 for outer in outers:
                     nucleos.append([c for c in (dress, outer) if c is not None])
 
+    active_garments = [g for lst in agrupadas.values() for g in lst] + pinned_garments
+    tables = _build_garment_similarity_tables(active_garments)
     combos = [
         capas
         for capas in _acoplar_complementos(
@@ -692,6 +893,7 @@ def remix_outfit(
             bags=bags,
             shoes_fijos=shoes_fijos,
             bags_fijos=bags_fijos,
+            tables=tables,
         )
         if pinned_set.issubset({g["id"] for g in capas if "id" in g})
     ]
@@ -703,6 +905,7 @@ def remix_outfit(
         occasion=occasion,
         weather=weather,
         limit=limit,
+        tables=tables,
     )
 
 
