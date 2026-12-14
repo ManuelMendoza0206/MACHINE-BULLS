@@ -91,6 +91,13 @@ export function WardrobeView(): JSX.Element {
                 </li>
                 <li className="flex items-start gap-2.5">
                   <CheckCircle2 className="h-4 w-4 text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5" />
+                  <span>
+                    Para pantalones, incluye cintura y bastas en la misma foto; si se corta a mitad
+                    de pierna, el probador puede acortarlos o cambiar su forma.
+                  </span>
+                </li>
+                <li className="flex items-start gap-2.5">
+                  <CheckCircle2 className="h-4 w-4 text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5" />
                   <span>Toma la foto con buena luz natural para captar el color real.</span>
                 </li>
               </ul>
