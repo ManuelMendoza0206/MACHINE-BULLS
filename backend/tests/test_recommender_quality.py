@@ -108,3 +108,97 @@ def test_accessory_selection_considers_embedding_compatibility() -> None:
     assert len(chosen) == 1
     assert chosen[0] is not None
     assert chosen[0]["id"] == "shoe-aligned"
+
+
+def _realistic_15_wardrobe() -> list[dict]:
+    return [
+        {"id": "top-white-shirt", "position": "top", "subcategory": "shirt", "aesthetic": "formal", "pattern": "solid", "colors": [_color(0, 0, 96, "#F5F5F5")], "embedding": _unit_vec(10)},
+        {"id": "top-navy-tee", "position": "top", "subcategory": "t-shirt", "aesthetic": "casual", "pattern": "solid", "colors": [_color(220, 65, 35, "#1F3459")], "embedding": _unit_vec(35)},
+        {"id": "top-olive-tech", "position": "top", "subcategory": "t-shirt", "aesthetic": "gorpcore", "pattern": "solid", "colors": [_color(95, 35, 42, "#556B45")], "embedding": _unit_vec(70)},
+        {"id": "top-red-stripe", "position": "top", "subcategory": "sweater", "aesthetic": "streetwear", "pattern": "striped", "colors": [_color(2, 75, 72, "#B82F2C")], "embedding": _unit_vec(105)},
+        {"id": "bot-black-pants", "position": "bottom", "subcategory": "pants", "aesthetic": "formal", "pattern": "solid", "colors": [_color(0, 0, 10, "#1A1A1A")], "embedding": _unit_vec(12)},
+        {"id": "bot-blue-jeans", "position": "bottom", "subcategory": "jeans", "aesthetic": "casual", "pattern": "solid", "colors": [_color(212, 55, 58, "#436B94")], "embedding": _unit_vec(38)},
+        {"id": "bot-cargo-jogger", "position": "bottom", "subcategory": "joggers", "aesthetic": "gorpcore", "pattern": "solid", "colors": [_color(35, 25, 48, "#7A6B5C")], "embedding": _unit_vec(72)},
+        {"id": "bot-plaid-trouser", "position": "bottom", "subcategory": "pants", "aesthetic": "starboy", "pattern": "plaid", "colors": [_color(260, 20, 28, "#3E3947")], "embedding": _unit_vec(110)},
+        {"id": "out-camel-coat", "position": "outerwear", "subcategory": "coat", "aesthetic": "old money", "pattern": "solid", "colors": [_color(32, 48, 70, "#B38A5C")], "embedding": _unit_vec(15)},
+        {"id": "out-black-shell", "position": "outerwear", "subcategory": "jacket", "aesthetic": "gorpcore", "pattern": "solid", "colors": [_color(0, 0, 14, "#242424")], "embedding": _unit_vec(68)},
+        {"id": "shoe-white-sneaker", "position": "footwear", "subcategory": "sneakers", "aesthetic": "casual", "pattern": "solid", "colors": [_color(0, 0, 97, "#F7F7F7")], "embedding": _unit_vec(36)},
+        {"id": "shoe-brown-loafer", "position": "footwear", "subcategory": "loafers", "aesthetic": "old money", "pattern": "solid", "colors": [_color(24, 52, 34, "#573B2A")], "embedding": _unit_vec(14)},
+        {"id": "shoe-trail-boot", "position": "footwear", "subcategory": "boots", "aesthetic": "gorpcore", "pattern": "solid", "colors": [_color(30, 30, 30, "#4D4136")], "embedding": _unit_vec(73)},
+        {"id": "bag-black-tote", "position": "bag", "subcategory": "tote", "aesthetic": "formal", "pattern": "solid", "colors": [_color(0, 0, 12, "#1F1F1F")], "embedding": _unit_vec(13)},
+        {"id": "bag-olive-sling", "position": "bag", "subcategory": "sling", "aesthetic": "gorpcore", "pattern": "solid", "colors": [_color(92, 32, 38, "#4F6142")], "embedding": _unit_vec(71)},
+    ]
+
+
+def test_no_score_saturation_at_one_under_context_filters() -> None:
+    """P0-1: Bonificaciones de ocasion/clima no deben empatar los outfits en 1.0."""
+    wardrobe = _realistic_15_wardrobe()
+    for occ in ("sport", "work", "party"):
+        outfits = recommend_outfits(wardrobe, occasion=occ, weather="cold", limit=6)
+        assert len(outfits) >= 2
+        scores = [o["_score"] for o in outfits]
+        assert all(s < 1.0 for s in scores)
+        assert len(set(scores)) >= 2
+
+
+def test_sport_occasion_excludes_formal_pants_and_tote() -> None:
+    """P0-2: En deporte no deben colarse pantalones formales, tote formal ni mocasines."""
+    wardrobe = _realistic_15_wardrobe()
+    outfits = recommend_outfits(wardrobe, occasion="sport", limit=6)
+    assert len(outfits) >= 1
+    forbidden_ids = {"bot-black-pants", "bag-black-tote", "shoe-brown-loafer", "out-camel-coat", "top-white-shirt"}
+    for o in outfits:
+        ids = {g["id"] for g in o["garments"]}
+        assert ids.isdisjoint(forbidden_ids)
+
+
+def test_dislikes_single_garment_and_outfit_core_without_accessory_bypass() -> None:
+    """P1-3: Rechazo individual excluye la prenda; rechazo de outfit bloquea su nucleo aunque falte el bolso."""
+    wardrobe = _realistic_15_wardrobe()
+    # 1. Dislike individual (len == 1)
+    res_single = recommend_outfits(wardrobe, disliked_combinations=[{"top-olive-tech"}], limit=6)
+    assert all("top-olive-tech" not in {g["id"] for g in o["garments"]} for o in res_single)
+
+    # 2. Dislike de outfit completo no debe reaparecer quitando el bolso
+    base = recommend_outfits(wardrobe, limit=6)
+    first_ids = {g["id"] for g in base[0]["garments"]}
+    first_core = {
+        g["id"]
+        for g in base[0]["garments"]
+        if g["position"] not in ("bag", "footwear")
+    }
+    res_outfit = recommend_outfits(wardrobe, disliked_combinations=[first_ids], limit=6)
+    assert len(res_outfit) >= 1
+    for o in res_outfit:
+        core = {g["id"] for g in o["garments"] if g["position"] not in ("bag", "footwear")}
+        assert core != first_core
+    # Las prendas individuales del outfit rechazado siguen disponibles en otras combinaciones
+    all_returned_ids = {g["id"] for o in res_outfit for g in o["garments"]}
+    assert len(first_core & all_returned_ids) >= 1
+
+
+def test_visual_mmr_suppresses_near_identical_garment_duplicates() -> None:
+    """P1-4: Seis remeras negras casi identicas no deben generar seis alternativas 'distintas'."""
+    near_dups = [
+        {
+            "id": f"dup-top-{i}",
+            "position": "top",
+            "subcategory": "t-shirt",
+            "aesthetic": "casual",
+            "colors": [_color(0, 0, 12 + i, "#202020")],
+            "embedding": _unit_vec(20 + i * 0.2),
+        }
+        for i in range(6)
+    ] + [
+        {
+            "id": f"dup-bot-{i}",
+            "position": "bottom",
+            "subcategory": "jeans",
+            "aesthetic": "casual",
+            "colors": [_color(215, 50, 45, "#3A5473")],
+            "embedding": _unit_vec(21 + i * 0.2),
+        }
+        for i in range(2)
+    ]
+    outfits = recommend_outfits(near_dups, limit=6)
+    assert 1 <= len(outfits) <= 2
