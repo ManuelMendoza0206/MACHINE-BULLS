@@ -27,13 +27,11 @@ WORKDIR /app
 #    conexiones con wheels pesadas (pyarrow/pandas de mlflow); cada reintento
 #    retoma con lo que la caché ya bajó en vez de empezar de cero.
 COPY pyproject.toml uv.lock ./
-RUN --mount=type=cache,target=/root/.cache/uv \
-  sh -c 'for i in 1 2 3 4 5; do if uv sync --frozen --no-dev; then exit 0; fi; sleep 15; done; exit 1'
+RUN sh -c 'for i in 1 2 3 4 5; do if uv sync --frozen --no-dev; then exit 0; fi; sleep 15; done; exit 1'
 
 # 2) torch CPU (~200MB) sobre el venv ya resuelto — misma versión que el dev local.
-RUN --mount=type=cache,target=/root/.cache/uv \
-  sh -c 'for i in 1 2 3 4 5; do if uv pip install --python /app/.venv/bin/python \
-  --index-url https://download.pytorch.org/whl/cpu "torch==2.14.1"; then exit 0; fi; sleep 15; done; exit 1'
+RUN sh -c 'for i in 1 2 3 4 5; do if uv pip install --python /app/.venv/bin/python \
+  --index-url https://download.pytorch.org/whl/cpu "torch==2.14.1"; then rm -rf /root/.cache/uv; exit 0; fi; sleep 15; done; exit 1'
 
 # 3) Bake del modelo CLIP (~600MB): la demo no depende de HuggingFace en runtime.
 #    SIN cache mount: el modelo tiene que quedar en la capa de la imagen, no en
@@ -47,13 +45,20 @@ RUN sh -c 'for i in 1 2 3 4; do if /app/.venv/bin/python -c "from transformers i
 RUN sh -c 'for i in 1 2 3 4; do if /app/.venv/bin/python -c "from rembg import new_session; \
   new_session('"'"'isnet-general-use'"'"')"; then exit 0; fi; sleep 15; done; exit 1'
 
+# 3c) Bake del modelo MediaPipe PoseLandmarker (~9MB) para validacion A-Pose en la nube sin depender de volumen.
+RUN sh -c 'for i in 1 2 3 4; do if python3 -c "import os, urllib.request; \
+  p = '"'"'/app/pose_landmarker_full.task'"'"'; \
+  urllib.request.urlretrieve('"'"'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_full/float16/latest/pose_landmarker_full.task'"'"', p); \
+  assert os.path.getsize(p) > 5_000_000"; then exit 0; fi; sleep 10; done; exit 1'
+
 # 4) Código de la app y adaptador entrenado. main:app vive en src/ (igual que el dev local).
 COPY src ./src
 COPY models ./models
 COPY migrations ./migrations
 COPY scripts ./scripts
 ENV PATH="/app/.venv/bin:$PATH" \
-  HF_HUB_OFFLINE=1
+  HF_HUB_OFFLINE=1 \
+  POSE_MODEL_PATH=/app/pose_landmarker_full.task
 
 WORKDIR /app/src
 EXPOSE 8000
