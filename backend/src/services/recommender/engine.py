@@ -61,16 +61,19 @@ def _mejores_accesorios(
     candidatos: list[dict[str, Any]],
     max_items: int,
 ) -> list[dict[str, Any] | None]:
-    """Selecciona los mejores complementos (calzado/bolso) por afinidad cromatica con el nucleo."""
+    """Selecciona los mejores complementos por afinidad multimodal (cromatico + embedding)."""
     if not candidatos:
         return [None]
     if len(candidatos) <= max_items:
         return list(candidatos)
-    rankeados = sorted(
-        candidatos,
-        key=lambda item: score_outfit([*nucleo, item]),
-        reverse=True,
-    )
+
+    def _accessory_score(item: dict[str, Any]) -> float:
+        combo = [*nucleo, item]
+        chroma = score_outfit(combo)
+        emb = embedding_score([g["embedding"] for g in combo if g.get("embedding")])
+        return WEIGHTS["chromatic"] * chroma + WEIGHTS["embedding"] * emb
+
+    rankeados = sorted(candidatos, key=_accessory_score, reverse=True)
     return list(rankeados[:max_items])
 
 
@@ -93,7 +96,7 @@ def _acoplar_complementos(
                 for bag in bags:
                     combos.append([*base, bag])
             elif bags:
-                mejores_bags = _mejores_accesorios(base, bags, max_items=1)
+                mejores_bags = _mejores_accesorios(base, bags, max_items=2)
                 for bag in mejores_bags:
                     if bag is not None:
                         combos.append([*base, bag])
@@ -204,6 +207,53 @@ _OCCASION_RULES: dict[str, dict[str, Any]] = {
         "label": "uso casual",
     },
 }
+
+
+def _seleccionar_con_diversidad(
+    rankeados: list[dict[str, Any]],
+    limit: int,
+    diversity_weight: float = 0.35,
+) -> list[dict[str, Any]]:
+    """Re-ranking voraz tipo MMR para evitar variaciones casi identicas en el Top-K."""
+    if len(rankeados) <= 1 or limit <= 1:
+        return rankeados[:limit]
+
+    selected: list[dict[str, Any]] = [rankeados[0]]
+    selected_sets: list[set[str]] = [
+        {g["id"] for g in rankeados[0].get("garments", []) if "id" in g}
+    ]
+    used_garments: set[str] = set(selected_sets[0])
+    remaining = list(rankeados[1:])
+
+    while remaining and len(selected) < limit:
+        best_idx = 0
+        best_mmr = float("-inf")
+        for idx, cand in enumerate(remaining):
+            cand_ids = {g["id"] for g in cand.get("garments", []) if "id" in g}
+            if cand_ids and selected_sets:
+                max_jaccard = max(
+                    len(cand_ids & prev) / len(cand_ids | prev)
+                    for prev in selected_sets
+                    if (cand_ids | prev)
+                )
+                used_ratio = len(cand_ids & used_garments) / len(cand_ids)
+            else:
+                max_jaccard = 0.0
+                used_ratio = 0.0
+
+            redundancy = 0.7 * max_jaccard + 0.3 * used_ratio
+            mmr = (1.0 - diversity_weight) * cand["_score"] - diversity_weight * redundancy
+            if mmr > best_mmr:
+                best_mmr = mmr
+                best_idx = idx
+
+        chosen = remaining.pop(best_idx)
+        chosen_ids = {g["id"] for g in chosen.get("garments", []) if "id" in g}
+        selected.append(chosen)
+        selected_sets.append(chosen_ids)
+        used_garments.update(chosen_ids)
+
+    return selected
 
 
 def _rankear_y_explicar_combos(
@@ -349,7 +399,7 @@ def _rankear_y_explicar_combos(
         r.pop("_occasion_match", None)
 
     rankeados.sort(key=lambda r: -r["_score"])
-    return rankeados[:limit]
+    return _seleccionar_con_diversidad(rankeados, limit)
 
 
 def recommend_outfits(

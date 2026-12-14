@@ -122,7 +122,11 @@ def score_pair(
             hb, sb, vb = _resolve_hsv(cb)
             peso = ma * _color_mass(cb)
             if sa < _SAT_NEUTRO or sb < _SAT_NEUTRO:
-                sub = 0.85
+                valor = _valor_contraste(va, vb)
+                if sa < _SAT_NEUTRO and sb < _SAT_NEUTRO:
+                    sub = 0.56 + 0.32 * valor
+                else:
+                    sub = 0.60 + 0.28 * valor
             else:
                 hue = _armonia_hue(ha, hb)
                 valor = _valor_contraste(va, vb)
