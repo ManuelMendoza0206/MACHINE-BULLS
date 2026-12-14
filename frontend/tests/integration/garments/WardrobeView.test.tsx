@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { http, HttpResponse } from 'msw';
 import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -50,10 +50,9 @@ describe('WardrobeView', () => {
     expect(await screen.findByText('shirt')).toBeInTheDocument();
     expect(screen.getByText('pants')).toBeInTheDocument();
 
-    const confirmSpy = vi.spyOn(window, 'confirm').mockReturnValue(true);
     await userEvent.click(screen.getByRole('button', { name: /eliminar shirt/i }));
-    expect(confirmSpy).toHaveBeenCalled();
-    confirmSpy.mockRestore();
+    expect(await screen.findByText(/quitar prenda del armario/i)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: /^quitar$/i }));
   });
 
   it('hides status toggle for adopted capsule items (is_editable=false) while keeping delete', async () => {
