@@ -41,9 +41,9 @@ RUN sh -c 'for i in 1 2 3 4; do if /app/.venv/bin/python -c "from transformers i
   CLIPProcessor.from_pretrained('"'"'patrickjohncyh/fashion-clip'"'"'); \
   CLIPModel.from_pretrained('"'"'patrickjohncyh/fashion-clip'"'"')"; then exit 0; fi; sleep 15; done; exit 1'
 
-# 3b) Bake del modelo rembg (~179MB) para recorte limpio de prendas sueltas offline en la primera subida.
+# 3b) Bake de modelos rembg (~179MB c/u) para recorte limpio de prendas sueltas y refinamiento sin colgadores.
 RUN sh -c 'for i in 1 2 3 4; do if /app/.venv/bin/python -c "from rembg import new_session; \
-  new_session('"'"'isnet-general-use'"'"')"; then exit 0; fi; sleep 15; done; exit 1'
+  new_session('"'"'isnet-general-use'"'"'); new_session('"'"'u2net_cloth_seg'"'"')"; then exit 0; fi; sleep 15; done; exit 1'
 
 # 3c) Bake del modelo MediaPipe PoseLandmarker (~9MB) para validacion A-Pose en la nube sin depender de volumen.
 RUN sh -c 'for i in 1 2 3 4; do if python3 -c "import os, urllib.request; \

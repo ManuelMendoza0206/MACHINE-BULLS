@@ -43,6 +43,7 @@ from services import storage
 from services.auth import DEMO_USER_EMAIL, get_current_user, get_demo_user
 from services.garment_analysis.analyzer import analyze_garment
 from services.garment_analysis.background_remover import (
+    refine_apparel_background,
     remove_background,
     trim_transparent_padding,
 )
@@ -67,13 +68,13 @@ def upload_garment(
     """Analiza una prenda subida: CLIP (categoria + estetica) + colores."""
     contenido, imagen = read_validated_image(file, "archivo")
 
-    # Remocion de fondo de prendas sueltas (isnet-general-use + auto-recorte)
+    # Remocion de fondo de prendas sueltas (isnet-general-use + refinamiento para ropa con colgador)
     imagen_procesada = remove_background(imagen)
+    analisis = analyze_garment(imagen_procesada)
+    imagen_procesada = refine_apparel_background(imagen, imagen_procesada, analisis.get("position"))
     buf_proc = io.BytesIO()
     imagen_procesada.save(buf_proc, format="PNG")
     proc_bytes = buf_proc.getvalue()
-
-    analisis = analyze_garment(imagen_procesada)
 
     rel_orig, _ = storage.save_image(contenido, "garments")
     rel_proc, _ = storage.save_image(proc_bytes, "garments", ext="png")

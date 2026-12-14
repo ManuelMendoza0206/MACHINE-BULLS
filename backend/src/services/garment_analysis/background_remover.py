@@ -16,13 +16,15 @@ import os
 import threading
 from typing import Any
 
-from PIL import Image
+from PIL import Image, ImageChops
 
 logger = logging.getLogger(__name__)
 
 _lock = threading.Lock()
-_rembg_session: Any = None
+_rembg_sessions: dict[str, Any] = {}
 _rembg_available: bool | None = None
+
+APPAREL_POSITIONS = frozenset({"top", "bottom", "dress", "outerwear"})
 
 
 def is_rembg_available() -> bool:
@@ -52,24 +54,24 @@ def is_rembg_available() -> bool:
 
 
 def get_cloth_segmentation_session(model_name: str = "isnet-general-use") -> Any:
-    """Singleton perezoso de la sesion rembg para prendas de vestir."""
-    global _rembg_session
-    if _rembg_session is None and is_rembg_available():
+    """Singleton perezoso por modelo de la sesion rembg para prendas de vestir."""
+    if model_name not in _rembg_sessions and is_rembg_available():
         with _lock:
-            if _rembg_session is None:
+            if model_name not in _rembg_sessions:
                 try:
                     from rembg import new_session
 
                     logger.info("Cargando sesion rembg con modelo %s...", model_name)
-                    _rembg_session = new_session(model_name)
+                    _rembg_sessions[model_name] = new_session(model_name)
                 except Exception as exc:  # noqa: BLE001
                     logger.warning(
                         "Fallo al inicializar sesion rembg (%s): %s. Se intentara sin sesion fija.",
                         model_name,
                         exc,
                     )
-                    _rembg_session = False
-    return _rembg_session if _rembg_session is not False else None
+                    _rembg_sessions[model_name] = False
+    cached = _rembg_sessions.get(model_name)
+    return cached if cached is not False and cached is not None else None
 
 
 def trim_transparent_padding(
@@ -144,3 +146,58 @@ def remove_background(
         if fallback_to_original:
             return image.convert("RGBA")
         raise
+
+
+def refine_apparel_background(
+    original_image: Image.Image,
+    current_rgba: Image.Image,
+    position: str | None,
+) -> Image.Image:
+    """Refina el recorte RGBA de prendas de vestir con `u2net_cloth_seg` (`cc='attire'`) para quitar colgadores.
+
+    Mantiene intacto el resultado de `isnet-general-use` para calzado/bolsos, si `rembg` no
+    esta disponible, o si la mascara resultante recorta en exceso (< 45%) o no cambia nada (> 99.5%).
+    """
+    if position not in APPAREL_POSITIONS or not is_rembg_available():
+        return current_rgba
+
+    try:
+        from rembg import remove
+
+        rgba = current_rgba.convert("RGBA")
+        white_bg = Image.new("RGB", rgba.size, (255, 255, 255))
+        white_bg.paste(rgba, mask=rgba.getchannel("A"))
+
+        session = get_cloth_segmentation_session("u2net_cloth_seg")
+        if session is not None:
+            result = remove(white_bg, session=session, cc="attire")
+        else:
+            result = remove(white_bg, cc="attire")
+
+        if isinstance(result, bytes):
+            result = Image.open(io.BytesIO(result))
+
+        cloth_rgba = result.convert("RGBA")
+        if cloth_rgba.size != rgba.size:
+            cloth_rgba = cloth_rgba.resize(rgba.size, Image.Resampling.BILINEAR)
+
+        alpha_current = rgba.getchannel("A")
+        alpha_cloth = cloth_rgba.getchannel("A")
+        refined_alpha = ImageChops.darker(alpha_current, alpha_cloth)
+
+        orig_area = sum(alpha_current.histogram()[17:])
+        if orig_area == 0:
+            return current_rgba
+        refined_area = sum(refined_alpha.histogram()[17:])
+        ratio = refined_area / orig_area
+        if ratio < 0.45 or ratio > 0.995:
+            return current_rgba
+
+        refined = rgba.copy()
+        refined.putalpha(refined_alpha)
+        if max(refined.width, refined.height) >= 128:
+            return trim_transparent_padding(refined)
+        return refined
+    except Exception as exc:  # noqa: BLE001
+        logger.warning("Error al refinar recorte con u2net_cloth_seg: %s. Manteniendo original.", exc)
+        return current_rgba

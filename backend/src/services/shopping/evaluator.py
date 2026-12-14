@@ -29,7 +29,10 @@ from domain.schemas import (
 )
 from services import storage
 from services.garment_analysis.analyzer import analyze_garment
-from services.garment_analysis.background_remover import remove_background
+from services.garment_analysis.background_remover import (
+    refine_apparel_background,
+    remove_background,
+)
 from services.recommender.engine import recommend_outfits
 
 
@@ -81,11 +84,11 @@ def evaluate_prospective_garment(
 
     # 1. Remocion de fondo y analisis de prenda
     imagen_procesada = remove_background(imagen)
+    analisis = analyze_garment(imagen_procesada)
+    imagen_procesada = refine_apparel_background(imagen, imagen_procesada, analisis.get("position"))
     buf_proc = io.BytesIO()
     imagen_procesada.save(buf_proc, format="PNG")
     proc_bytes = buf_proc.getvalue()
-
-    analisis = analyze_garment(imagen_procesada)
 
     rel_orig, _ = storage.save_image(image_bytes, "garments")
     rel_proc, _ = storage.save_image(proc_bytes, "garments", ext="png")
