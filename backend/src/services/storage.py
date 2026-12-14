@@ -215,10 +215,18 @@ def save_image(content: bytes, subfolder: str, ext: str = "jpg") -> tuple[str, s
             if container is not None:
                 blob_client = container.get_blob_client(relativo)
                 mime = "image/png" if ext.lower() == "png" else "image/jpeg"
+                cache_ctrl = (
+                    "private, max-age=300"
+                    if is_private_path(relativo)
+                    else "public, max-age=31536000, immutable"
+                )
                 blob_client.upload_blob(
                     content,
                     overwrite=True,
-                    content_settings=ContentSettings(content_type=mime),
+                    content_settings=ContentSettings(
+                        content_type=mime,
+                        cache_control=cache_ctrl,
+                    ),
                 )
                 url = url_for(relativo)
                 return relativo, url

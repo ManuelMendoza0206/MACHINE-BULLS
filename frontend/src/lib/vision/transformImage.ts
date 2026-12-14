@@ -35,12 +35,25 @@ async function decodeImageSource(file: File): Promise<DecodedSource> {
     };
   }
 
+  if (typeof navigator !== 'undefined' && /jsdom/i.test(navigator.userAgent)) {
+    throw new Error('La decodificación de imágenes vía DOM no está disponible en jsdom.');
+  }
+
   const url = URL.createObjectURL(file);
   try {
     const img = await new Promise<HTMLImageElement>((resolve, reject) => {
       const element = new Image();
-      element.onload = () => resolve(element);
-      element.onerror = () => reject(new Error('No se pudo decodificar la imagen para rotarla.'));
+      const timer = setTimeout(() => {
+        reject(new Error('Tiempo de espera agotado al decodificar la imagen.'));
+      }, 3000);
+      element.onload = () => {
+        clearTimeout(timer);
+        resolve(element);
+      };
+      element.onerror = () => {
+        clearTimeout(timer);
+        reject(new Error('No se pudo decodificar la imagen para rotarla.'));
+      };
       element.src = url;
     });
     return {
@@ -96,6 +109,77 @@ export async function rotateImageFile(file: File, deltaDegrees: number): Promise
     });
 
     return new File([blob], file.name, {
+      type: outputType,
+      lastModified: Date.now(),
+    });
+  } finally {
+    decoded.cleanup();
+  }
+}
+
+/**
+ * Downscales and re-encodes an image `File` client-side before upload to prevent multi-megabyte
+ * camera shots from overloading backend CPU/RAM. Falls back to the original file in non-browser
+ * environments or when decoding is unsupported.
+ */
+export async function optimizeImageForUpload(
+  file: File,
+  maxDimension = 1280,
+  quality = 0.85
+): Promise<File> {
+  if (
+    typeof document === 'undefined' ||
+    typeof HTMLCanvasElement === 'undefined' ||
+    !file.type.startsWith('image/') ||
+    file.size < 10_000
+  ) {
+    return file;
+  }
+
+  let decoded: DecodedSource;
+  try {
+    decoded = await decodeImageSource(file);
+  } catch {
+    return file;
+  }
+
+  try {
+    const maxSide = Math.max(decoded.width, decoded.height);
+    if (maxSide <= 0) {
+      return file;
+    }
+    if (maxSide <= maxDimension && file.size <= 500_000) {
+      return file;
+    }
+
+    const scale = maxSide > maxDimension ? maxDimension / maxSide : 1;
+    const targetW = Math.max(1, Math.round(decoded.width * scale));
+    const targetH = Math.max(1, Math.round(decoded.height * scale));
+
+    const canvas = document.createElement('canvas');
+    canvas.width = targetW;
+    canvas.height = targetH;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) {
+      return file;
+    }
+
+    ctx.drawImage(decoded.source, 0, 0, targetW, targetH);
+
+    const outputType = 'image/jpeg';
+    const blob = await new Promise<Blob | null>(resolve => {
+      canvas.toBlob(result => resolve(result), outputType, quality);
+    });
+
+    if (!blob) {
+      return file;
+    }
+    if (scale === 1 && blob.size >= file.size) {
+      return file;
+    }
+
+    const nextName = file.name.replace(/\.[^.]+$/, '') + '.jpg';
+    return new File([blob], nextName, {
       type: outputType,
       lastModified: Date.now(),
     });
