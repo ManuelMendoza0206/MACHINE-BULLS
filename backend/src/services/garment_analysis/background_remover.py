@@ -10,6 +10,7 @@ o la descarga del modelo fallan.
 
 from __future__ import annotations
 
+import gc
 import io
 import logging
 import os
@@ -160,7 +161,10 @@ def refine_apparel_background(
     """
     if position not in APPAREL_POSITIONS or not is_rembg_available():
         return current_rgba
+    if os.environ.get("REMBG_REFINE_ENABLED", "1") != "1":
+        return current_rgba
 
+    session = None
     try:
         from rembg import remove
 
@@ -201,3 +205,9 @@ def refine_apparel_background(
     except Exception as exc:  # noqa: BLE001
         logger.warning("Error al refinar recorte con u2net_cloth_seg: %s. Manteniendo original.", exc)
         return current_rgba
+    finally:
+        # Evita retener dos sesiones ONNX pesadas (~1 GB c/u) simultaneamente en 4 GiB RAM.
+        with _lock:
+            _rembg_sessions.pop("u2net_cloth_seg", None)
+        session = None
+        gc.collect()
